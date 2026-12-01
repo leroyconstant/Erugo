@@ -9,7 +9,7 @@ ARG TARGETARCH
 WORKDIR /var/www/html
 
 ENV TZ=UTC
-ENV SUPERVISOR_PHP_FPM_COMMAND="/usr/sbin/php-fpm83 -F"
+ENV SUPERVISOR_PHP_FPM_COMMAND="/usr/sbin/php-fpm84 -F"
 ENV SUPERVISOR_CADDY_COMMAND="/usr/sbin/caddy run --config /etc/caddy/Caddyfile"
 ENV SUPERVISOR_PHP_USER="erugo"
 
@@ -17,60 +17,59 @@ ENV SUPERVISOR_PHP_USER="erugo"
 RUN sed -i 's|http://|https://|g' /etc/apk/repositories
 
 # Install production requirements + development tools
-RUN apk add --no-cache \
+RUN apk add --no-cache --upgrade \
     curl \
     su-exec \
-    sudo \
     supervisor \
     cronie \
     ffmpeg \
-    "php83>=8.3.36" \
-    php83-pdo_pgsql \
-    php83-pdo_sqlite \
-    php83-gd \
-    php83-curl \
-    php83-pecl-mongodb \
-    php83-imap \
-    php83-pdo_mysql \
-    php83-mbstring \
-    php83-xml \
-    php83-zip \
-    php83-bcmath \
-    php83-soap \
-    php83-intl \
-    php83-ldap \
-    php83-pecl-redis \
-    php83-pecl-memcached \
-    php83-phar \
-    php83-openssl \
-    php83-json \
-    php83-dom \
-    php83-tokenizer \
-    php83-fileinfo \
-    php83-ctype \
-    php83-session \
-    php83-simplexml \
-    php83-xmlwriter \
-    php83-sodium \
-    php83-iconv \
+    "php84>=8.4.28" \
+    php84-pdo_pgsql \
+    php84-pdo_sqlite \
+    php84-gd \
+    php84-curl \
+    php84-pecl-mongodb \
+    php84-pecl-imap \
+    php84-pdo_mysql \
+    php84-mbstring \
+    php84-xml \
+    php84-zip \
+    php84-bcmath \
+    php84-soap \
+    php84-intl \
+    php84-ldap \
+    php84-pecl-redis \
+    php84-pecl-memcached \
+    php84-phar \
+    php84-openssl \
+    php84-json \
+    php84-dom \
+    php84-tokenizer \
+    php84-fileinfo \
+    php84-ctype \
+    php84-session \
+    php84-simplexml \
+    php84-xmlwriter \
+    php84-sodium \
+    php84-iconv \
     tzdata \
     libcap \
     zip \
     unzip \
     git \
-    php83-fpm \
+    php84-fpm \
     caddy \
     nodejs \
     npm \
-    && ln -s /usr/bin/php83 /usr/bin/php \
-    && php -r 'exit(version_compare(PHP_VERSION, "8.3.36", ">=") ? 0 : 1);' \
+    && ln -s /usr/bin/php84 /usr/bin/php \
+    && php -r 'exit(version_compare(PHP_VERSION, "8.4.28", ">=") ? 0 : 1);' \
     && rm -rf /var/cache/apk/*
 
 # Install Composer
 RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
 
 # Download and install tusd for the correct architecture
-ENV TUSD_VERSION=2.6.0
+ENV TUSD_VERSION=2.10.4
 RUN TUSD_ARCH="${TARGETARCH}" && \
     if [ "$TUSD_ARCH" = "amd64" ]; then TUSD_ARCH="amd64"; \
     elif [ "$TUSD_ARCH" = "arm64" ]; then TUSD_ARCH="arm64"; \
@@ -82,16 +81,16 @@ RUN TUSD_ARCH="${TARGETARCH}" && \
     rm -rf /tmp/tusd.tar.gz /tmp/tusd_linux_${TUSD_ARCH}
 
 # Create necessary directories
-RUN mkdir -p /run/php /var/www/html/public /etc/php83/php-fpm.d /etc/caddy
+RUN mkdir -p /run/php /var/www/html/public /etc/php84/php-fpm.d /etc/caddy
 
-COPY ./www.conf /etc/php83/php-fpm.d/www.conf
+COPY ./www.conf /etc/php84/php-fpm.d/www.conf
 COPY ./Caddyfile /etc/caddy/Caddyfile
 
 # Set timezone
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 
 # Configure PHP capabilities
-RUN setcap "cap_net_bind_service=+ep" /usr/bin/php83
+RUN setcap "cap_net_bind_service=+ep" /usr/bin/php84
 
 # Create erugo user and group
 RUN addgroup erugo && \
@@ -103,7 +102,7 @@ RUN chown -R erugo:erugo /run/php
 # Copy configuration files
 COPY ./start-container /usr/local/bin/start-container
 COPY ./supervisord.conf /etc/supervisor/conf.d/supervisord.conf
-COPY ./php.ini /etc/php83/conf.d/99-erugo.ini
+COPY ./php.ini /etc/php84/conf.d/99-erugo.ini
 RUN chmod +x /usr/local/bin/start-container
 
 # Create supervisor log directory

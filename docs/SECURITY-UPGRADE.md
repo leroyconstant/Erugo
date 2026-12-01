@@ -1,6 +1,6 @@
 # Security update — 2026-11-05
 
-This fork requires patched PHP: 8.3.36+, 8.4.27+, or 8.5.12+ within each minor branch. The Docker images use Alpine 3.24 and PHP 8.3.36 or newer from its maintained community repository. PHP 8.3 remains in upstream security support. Both production and development disable native session upload progress as defense in depth for CVE-2026-115560.
+This fork requires patched PHP: 8.4.28+ or 8.5.13+ within each minor branch. The Docker images use Alpine 3.24 and PHP 8.4.28 or newer from its maintained community repository. PHP 8.4 is the production runtime. Both production and development disable native session upload progress as defense in depth for CVE-2026-115560.
 
 The lock file upgrades Laravel 11.42.1 to 12.71.0, Twig 3.20.0 to 3.30.0, Symfony components to 7.4, and the remaining Composer dependencies. This addresses the cited Laravel file-validation bypass, Twig code-injection issue, and known advisories found during dependency resolution. The unused `kovah/laravel-socialite-oidc` dependency was removed because it only supports Laravel <=11; Erugo's OIDC implementation continues to use `jumbojett/openid-connect-php`.
 
@@ -30,7 +30,7 @@ docker compose -f docker-compose-prod.yml exec app php -r 'var_export(ini_get("s
 docker compose -f docker-compose-prod.yml logs --tail=100 app
 ```
 
-Expect PHP >=8.3.36 and upload progress disabled. Test login, upload/download including nested folders, email templates, and any configured external identity provider. Real SMTP delivery and external OIDC sign-in require your deployment credentials and are not covered by automated tests. A source-code update cannot patch an already running container; pulling the corrected image and recreating it is required.
+Expect PHP >=8.4.28 and upload progress disabled. Test login, upload/download including nested folders, email templates, and any configured external identity provider. Real SMTP delivery and external OIDC sign-in require your deployment credentials and are not covered by automated tests. A source-code update cannot patch an already running container; pulling the corrected image and recreating it is required.
 
 ## Validation
 
@@ -38,7 +38,7 @@ Expect PHP >=8.3.36 and upload progress disabled. Test login, upload/download in
 - `composer audit --locked` (production and development packages)
 - `vendor/bin/phpunit`: includes JWT login, password-reset email rendering/escaping, quoted Twig macro names, and existing file-security tests.
 - `npm ci && npm run build`
-- GitHub Actions additionally tests PHP 8.3.36 and 8.4.27, builds the production image, checks its actual runtime/configuration, and boots a disposable application database.
+- GitHub Actions additionally tests PHP 8.4.28 and 8.5.13, builds the production image, checks its actual runtime/configuration, and boots a disposable application database.
 
 An empty advisory report covers known dependency advisories at the time of the check; it does not certify the absence of vulnerabilities. Keep PHP/Alpine and dependencies updated.
 
@@ -65,3 +65,9 @@ Every tus upload request now requires the owner's Bearer token, including HEAD/r
 ZIP bundles are checked before extraction: normalized relative paths, no symlinks, bounded entry count, uncompressed size and compression ratio, bounded manifest size and streamed extraction of manifest files only. Sizes are measured from the actual files rather than trusted client metadata. Defaults are 10,000 entries, 4 GiB expanded (also capped by the configured share limit and free disk space), and ratio 1,000. Administrators can adjust `ERUGO_BUNDLE_MAX_FILES`, `ERUGO_BUNDLE_MAX_BYTES` and `ERUGO_BUNDLE_MAX_RATIO` when necessary.
 
 The JavaScript lockfile is updated and the Docker build audits npm dependencies as well as Composer dependencies. CI tests the real Caddy/Laravel/tusd boundary, including cross-user denial, upload resume/deletion and nested ZIP bundles.
+
+## December 2026 update
+
+The fork ports the applicable upstream v0.3.1/v0.3.2 fixes: password-gated share metadata, protected single-file downloads, request buffering before PHP-FPM, SMTP/SSO secret redaction, and retryable reverse-share invitations. The native app API involved in upstream GHSA-77gj-jmpx-g9fq is absent from this fork.
+
+The runtime and libraries are upgraded, including Laravel 13, Symfony 8.2, Twig 3.31.1, WebAuthn 5.3.17, Intervention Image 4, tusd 2.10.4, Vite 8 and Vue 3.5.46. Container builds pull the base images and refresh Alpine packages. The admin settings footer displays APP_VERSION from the published image, including its source revision. Vue Toastification keeps its Vue 3-compatible 2.0 release candidate. Socialite uses the latest version compatible with the OIDC client's phpseclib 3 dependency.

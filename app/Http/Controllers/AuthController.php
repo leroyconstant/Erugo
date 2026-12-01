@@ -132,17 +132,13 @@ class AuthController extends Controller
             ], 404);
         }
 
-        if ($invite->isUsed()) {
+        if ($invite->isFinished()) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Invite already used'
             ], 404);
         }
 
-        $invite->markAsUsed();
-
-        //invalidate the token
-        app(TokenService::class)->invalidate($token);
 
         return $this->respondWithToken($user);
     }
@@ -302,7 +298,7 @@ class AuthController extends Controller
             ], 400);
         }
 
-        if ($invite->isUsed()) {
+        if ($invite->isFinished()) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Invite already used'

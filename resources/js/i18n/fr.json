@@ -864,6 +864,10 @@
       "smtp_host_description": "L'adresse du serveur mail sortant. Elle est utilisée pour envoyer des notifications et d'autres mails du système aux utilisateurs.",
       "smtp_password": "Mot de passe SMTP",
       "smtp_password_description": "Le mot de passe utilisé pour s'authentifier auprès de votre serveur SMTP. Cet identifiant permet à votre application d'envoyer des mails par l'intermédiaire de votre fournisseur de services de messagerie.",
+      "secret_saved_placeholder": "Enregistré. Saisissez une nouvelle valeur pour le remplacer.",
+      "secret_remove": "Supprimer le mot de passe enregistré",
+      "secret_will_be_removed": "Le mot de passe enregistré sera supprimé à l'enregistrement.",
+      "secret_keep": "Le conserver",
       "smtp_port": "Port SMTP",
       "smtp_port_description": "Le numéro de port utilisé pour se connecter à votre serveur SMTP. Les ports courants sont 25 (standard), 465 (SSL) et 587 (TLS).",
       "smtp_sender_address": "Adresse de l'expéditeur SMTP",
@@ -998,7 +1002,8 @@
     "download": {
       "invalid_password": "Le mot de passe du partage est invalide",
       "password_required": "Vous devez saisir le mot de passe pour télécharger ce partage.",
-      "password_required_short": "Entrez le mot de passe"
+      "password_required_short": "Entrez le mot de passe",
+      "unlock": "Déverrouiller"
     },
     "download_limit_reached": "Limite de téléchargement atteinte",
     "download_limit_reached.message": "Le partage que vous essayez de télécharger a atteint sa limite de téléchargement. Veuillez demander au créateur du partage d'augmenter la limite de téléchargement.",

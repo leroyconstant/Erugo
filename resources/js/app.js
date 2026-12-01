@@ -2,6 +2,8 @@ import { createApp } from 'vue'
 import { Tolgee, DevTools, VueTolgee } from '@tolgee/vue'
 import { FormatIcu } from '@tolgee/format-icu'
 
+import 'bootstrap/dist/css/bootstrap.min.css'
+import '@fortawesome/fontawesome-free/css/all.min.css'
 import './style.scss'
 import 'vue-color-kit/dist/vue-color-kit.css'
 import App from './App.vue'

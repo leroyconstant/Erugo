@@ -15,13 +15,13 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        php: ['8.3.36', '8.4.27']
+        php: ['8.4.28', '8.5.13']
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: mbstring, dom, xml, xmlwriter, pdo_sqlite, curl, sodium, zip
+          extensions: gd, mbstring, dom, xml, xmlwriter, pdo_sqlite, curl, sodium, zip
           coverage: none
           tools: composer:v2
       - run: composer validate --strict
@@ -42,6 +42,8 @@ jobs:
         with:
           context: .
           file: docker/alpine/Dockerfile
+          pull: true
+          no-cache: true
           load: true
           tags: erugo-security:test
           cache-from: type=gha
@@ -49,7 +51,7 @@ jobs:
       - name: Verify actual runtime and upload-progress protection
         run: |
           docker run --rm --entrypoint php erugo-security:test -r '
-            if (version_compare(PHP_VERSION, "8.3.36", "<") || ini_get("session.upload_progress.enabled")) {
+            if (version_compare(PHP_VERSION, "8.4.28", "<") || ini_get("session.upload_progress.enabled")) {
               fwrite(STDERR, "Unsafe PHP runtime or upload-progress configuration\n");
               exit(1);
             }
@@ -105,6 +107,9 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set published application version
+        id: version
+        run: echo "value=0.3.2-fork.20261201-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
       - name: Image tags and source labels
         id: meta
         uses: docker/metadata-action@v5
@@ -123,11 +128,13 @@ jobs:
           context: .
           file: docker/alpine/Dockerfile
           platforms: linux/amd64,linux/arm64
+          pull: true
+          no-cache: true
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            VERSION=sha-${{ github.sha }}
+            VERSION=${{ steps.version.outputs.value }}
           cache-from: type=gha,scope=ghcr
           cache-to: type=gha,scope=ghcr,mode=max
       - name: Promote the current main commit to latest

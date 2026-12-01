@@ -179,10 +179,10 @@ class BackgroundsController extends Controller
         }
 
         $manager = new ImageManager(new Driver());
-        $image = $manager->read($fullPath);
+        $image = $manager->decodePath($fullPath);
 
         $image->scale(width: 2000);
-        $encoded = $image->toJpeg(95);
+        $encoded = $image->encode(new \Intervention\Image\Encoders\JpegEncoder(quality: 95));
 
         //save the encoded image to the public/backgrounds/cache folder
         Storage::disk('backgrounds')->put('cache/' . $safeFile, $encoded);
@@ -225,9 +225,9 @@ class BackgroundsController extends Controller
 
         // For images, use Intervention Image
         $manager = new ImageManager(new Driver());
-        $image = $manager->read($fullPath);
+        $image = $manager->decodePath($fullPath);
         $image->scale(width: 100);
-        $encoded = $image->toWebp(80);
+        $encoded = $image->encode(new \Intervention\Image\Encoders\WebpEncoder(quality: 80));
 
         //save the encoded image to the public/backgrounds/cache folder
         Storage::disk('backgrounds')->put('cache/thumbs/' . $thumbFilename, $encoded);
@@ -335,8 +335,8 @@ class BackgroundsController extends Controller
         // Convert to webp using Intervention Image
         if (file_exists($tempPath)) {
             $manager = new ImageManager(new Driver());
-            $image = $manager->read($tempPath);
-            $encoded = $image->toWebp(80);
+            $image = $manager->decodePath($tempPath);
+            $encoded = $image->encode(new \Intervention\Image\Encoders\WebpEncoder(quality: 80));
             file_put_contents($outputPath, $encoded);
             unlink($tempPath);
         }

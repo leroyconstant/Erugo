@@ -17,6 +17,7 @@ class SettingsController extends Controller
             'settings' => 'required|array',
             'settings.*.key' => 'required|string|max:255',
             'settings.*.value' => 'string|nullable|max:65535',
+            'settings.*.clear' => 'sometimes|boolean',
         ]);
 
         $errors = [];
@@ -30,9 +31,21 @@ class SettingsController extends Controller
                     throw new \Exception('Setting does not exist');
                 }
 
+                $value = $settingData['value'] ?? null;
+                if ($value === 'null') {
+                    $value = null;
+                }
+                if ($setting->key === 'smtp_password') {
+                    if (!empty($settingData['clear'])) {
+                        $value = '';
+                    } elseif ($value === null || $value === '') {
+                        continue;
+                    }
+                }
+
                 $setting->key = $settingData['key'];
                 $setting->previous_value = $setting->key === 'smtp_password' ? null : $setting->value;
-                $setting->value = $settingData['value'];
+                $setting->value = $value;
                 $setting->save();
 
                 $savedSettings[] = $setting;
@@ -59,7 +72,7 @@ class SettingsController extends Controller
             'status' => 'success',
             'message' => 'Settings saved successfully',
             'data' => [
-                'settings' => $savedSettings,
+                'settings' => Setting::forResponse($savedSettings),
             ]
         ]);
     }
@@ -76,7 +89,7 @@ class SettingsController extends Controller
         return response()->json([
             'status' => 'success',
             'data' => [
-                'setting' => $setting,
+                'setting' => Setting::forResponse([$setting])[0],
             ]
         ]);
     }
@@ -103,7 +116,7 @@ class SettingsController extends Controller
         return response()->json([
             'status' => 'success',
             'data' => [
-                'settings' => $settings,
+                'settings' => Setting::forResponse($settings),
             ]
         ]);
     }

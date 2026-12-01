@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, nextTick, computed } from 'vue'
 import { niceFileSize, timeUntilExpiration, getApiUrl, niceFileType, niceFileName } from '../utils'
-import { FileIcon, HeartCrack, TrendingDown, FileX, Boxes } from 'lucide-vue-next'
+import { FileIcon, HeartCrack, TrendingDown, FileX, Boxes, Lock } from 'lucide-vue-next'
 import { getShare } from '../api'
 import { domError } from '../domData'
 import { useToast } from 'vue-toastification'
@@ -46,7 +46,7 @@ onMounted(() => {
 const fetchShare = async () => {
   try {
     share.value = await getShare(props.downloadShareCode)
-    document.title = share.value.name
+    document.title = share.value.locked ? t.value('share.passwordProtected') : share.value.name
   } catch (error) {
     if (error.message == 'Download limit reached') {
       downloadLimitReached.value = true
@@ -75,6 +75,41 @@ const splitFullName = (fullName) => {
 
 const password = ref('')
 const error = ref(null)
+const unlocking = ref(false)
+
+// A protected share arrives locked, with no name or files. Sending the right
+// password gets the full share back.
+const unlockShare = async () => {
+  if (!password.value) {
+    error.value = t.value('share.download.password_required_short')
+    return
+  }
+  unlocking.value = true
+  error.value = null
+  try {
+    share.value = await getShare(props.downloadShareCode, password.value)
+    document.title = share.value.name
+  } catch (e) {
+    if (e.message == 'Invalid password') {
+      error.value = t.value('share.download.invalid_password')
+    } else if (e.message == 'Download limit reached') {
+      share.value = null
+      downloadLimitReached.value = true
+    } else if (e.message == 'Share expired') {
+      share.value = null
+      shareExpired.value = true
+    } else if (e.message == 'Share not found') {
+      share.value = null
+      shareNotFound.value = true
+    } else {
+      toast.error(e.message)
+    }
+  } finally {
+    unlocking.value = false
+  }
+}
+
+
 
 const downloadPasswordProtectedFiles = () => {
   //is the password filled in?
@@ -155,7 +190,31 @@ const filesByDirectory = computed(() => {
 
 <template>
   <div class="download-panel-content">
-    <template v-if="share">
+    <template v-if="share && share.locked">
+      <h1 class="share-name">
+        <Lock />
+        {{ $t('share.passwordProtected') }}
+      </h1>
+      <div class="password-input-container">
+        <p class="text-center">{{ $t('share.download.password_required') }}</p>
+        <div class="input-container">
+          <input
+            type="password"
+            v-model="password"
+            :placeholder="$t('settings.share.password')"
+            :class="{ error: error }"
+            @keyup.enter="unlockShare"
+          />
+          <div class="error-message" v-if="error">
+            {{ error }}
+          </div>
+        </div>
+        <button class="download-button mt-3" :disabled="unlocking" @click="unlockShare">
+          {{ $t('share.download.unlock', 'Unlock') }}
+        </button>
+      </div>
+    </template>
+    <template v-else-if="share">
       <h1 class="share-name">
         <Boxes />
         {{ share.name }}
@@ -181,6 +240,7 @@ const filesByDirectory = computed(() => {
           :is-root="true"
           :read-only="true"
           :share-code="downloadShareCode"
+          :password="share.password_protected ? password : ''"
         />
       </div>
       <div class="share-message mt-3" v-if="share.description">
@@ -195,20 +255,8 @@ const filesByDirectory = computed(() => {
         </button>
       </div>
 
-      <div class="password-input-container" v-else>
-        <div class="input-container">
-          <input
-            type="password"
-            v-model="password"
-            :placeholder="$t('settings.share.password')"
-            :class="{ error: error }"
-            @keyup.enter="downloadPasswordProtectedFiles"
-          />
-          <div class="error-message" v-if="error">
-            {{ error }}
-          </div>
-        </div>
-        <button class="download-button mt-3" @click="downloadPasswordProtectedFiles">
+      <div class="download-button-container mt-3" v-else>
+        <button class="download-button" @click="downloadPasswordProtectedFiles">
           {{ $t('download.files', 'Download {value} files', { value: share.file_count }) }}
         </button>
       </div>

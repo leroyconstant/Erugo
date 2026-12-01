@@ -655,11 +655,15 @@ export const getSettingById = async (id) => {
   return data.data.setting
 }
 
-export const saveSettingsById = async (settings) => {
-  console.log('save settings', settings)
+// extraEntries are sent as-is, for secret settings that need { key, value, clear }.
+export const saveSettingsById = async (settings, extraEntries = []) => {
   const settingsArray = []
   const keys = Object.keys(settings)
   for (const key of keys) {
+    if (settings[key] === null || settings[key] === undefined) {
+      settingsArray.push({ key, value: null })
+      continue
+    }
     //if the value is a file, convert it to a string
     if (settings[key] instanceof File) {
       settings[key] = settings[key].name
@@ -686,7 +690,7 @@ export const saveSettingsById = async (settings) => {
     headers: {
       ...addJsonHeader()
     },
-    body: JSON.stringify({ settings: settingsArray })
+    body: JSON.stringify({ settings: [...settingsArray, ...extraEntries] })
   })
   const data = await response.json()
   if (!response.ok) {
@@ -963,11 +967,13 @@ export const pruneExpiredShares = async () => {
   return data.data.shares
 }
 
-export const getShare = async (id) => {
+export const getShare = async (id, password = null) => {
   // Public share links must work without an account. Same-origin cookies
   // are still sent for private reverse shares.
+  const headers = { Accept: 'application/json' }
+  if (password) headers['X-Share-Password'] = password
   const response = await fetch(`${apiUrl}/api/shares/${encodeURIComponent(id)}`, {
-    headers: { Accept: 'application/json' }
+    headers
   })
   const data = await response.json()
   if (!response.ok) {

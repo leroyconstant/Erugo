@@ -3,6 +3,7 @@ import base64
 import datetime
 import io
 import json
+import socket
 import subprocess
 import time
 import urllib.error
@@ -121,12 +122,19 @@ status, _, body = request("POST", "/api/uploads/create-share-from-uploads", {
 }, owner)
 assert status == 200, (status, body)
 share_id = json.loads(body)["data"]["share"]["long_id"]
-# Public share metadata must be available in a fresh browser without a token or cookie.
+# A password-protected share reveals no metadata to a fresh browser.
 status, _, body = request("GET", "/api/shares/" + share_id)
 assert status == 200, (status, body)
 public_share = json.loads(body)["data"]["share"]
 assert public_share["password_protected"] is True
-assert public_share["file_count"] == 2
+assert public_share["locked"] is True
+assert set(public_share) == {"locked", "password_protected", "expires_at"}
+assert request("GET", "/api/shares/" + share_id, headers={"X-Share-Password": "wrong"})[0] == 401
+status, _, body = request("GET", "/api/shares/" + share_id, headers={"X-Share-Password": "review-share-password"})
+assert status == 200, (status, body)
+assert json.loads(body)["data"]["share"]["file_count"] == 2
+status, _, body = request("POST", "/api/shares/" + share_id + "/download/file/folder/small.txt", {"password": "review-share-password"})
+assert status == 200 and body == b"hello", (status, body[:100])
 assert request("GET", "/api/shares/" + share_id + "/download/file/folder/small.txt")[0] == 401
 for attempt in range(30):
     status, _, body = request("POST", "/api/shares/" + share_id + "/download", {"password": "review-share-password"})
@@ -139,3 +147,17 @@ for attempt in range(30):
 else:
     raise AssertionError((status, body[:500]))
 print("Container security checks passed: settings, private hooks, upload ownership, resume, delete and bounded bundle extraction.")
+
+# Incomplete request bodies must not occupy all PHP workers.
+stalled = []
+try:
+    for _ in range(8):
+        connection = socket.create_connection(("127.0.0.1", 9998), timeout=5)
+        stalled.append(connection)
+        connection.sendall(b"POST /api/auth/login HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 60000\r\n\r\n{")
+    time.sleep(0.5)
+    assert request("GET", "/up")[0] == 200
+finally:
+    for connection in stalled:
+        connection.close()
+print("Protected share metadata, password downloads and incomplete request isolation passed.")

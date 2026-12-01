@@ -814,6 +814,10 @@
       "smtp_host_description": "Endereço do servidor para envio de e-mails. Este é utilizado para enviar notificações e outros e-mails de sistema para os utilizadores.",
       "smtp_password": "Palavra passe de SMTP",
       "smtp_password_description": "A palavra passe utilizada para autenticação no seu servidor de SMTP. Estas credenciais permitem à aplicação o envio de e-mails através do fornecedor do serviço.",
+      "secret_saved_placeholder": "Guardado. Introduza um novo valor para o substituir.",
+      "secret_remove": "Remover palavra passe guardada",
+      "secret_will_be_removed": "A palavra passe guardada será removida quando guardar.",
+      "secret_keep": "Manter",
       "smtp_port": "Porta SMTP",
       "smtp_port_description": "A porta utilizada para ligação com o seu servidor de SMTP. Portas comuns incluem 25 (padrão), 465 (SSL) e 587 (TLS).",
       "smtp_sender_address": "Endereço SMTP do Remetente",
@@ -947,7 +951,8 @@
     "download": {
       "invalid_password": "A palavra-passe de partilha é inválida",
       "password_required": "É necessário introduzir a palavra-passe para descarregar esta partilha.",
-      "password_required_short": "Introduzir a palavra-passe"
+      "password_required_short": "Introduzir a palavra-passe",
+      "unlock": "Desbloquear"
     },
     "download_limit_reached": "Limite de Descarregamentos Atingido",
     "download_limit_reached.message": "A partilha que está a tentar descarregar atingiu o limite de descarregamentos. Por favor peça ao criador da partilha que aumente o limite.",

@@ -1,5 +1,8 @@
 <script setup>
 import { store } from '../store'
+import { domData } from '../domData'
+
+const publishedVersion = domData().version
 import {
   CircleX,
   Settings,
@@ -594,12 +597,25 @@ const handleUserFilterChange = (event) => {
             </div>
           </Transition>
         </div>
+        <footer v-if="store.isAdmin() && publishedVersion" class="settings-version">
+          {{ publishedVersion }}
+        </footer>
       </div>
     </div>
   </div>
 </template>
 
 <style lang="scss" scoped>
+.settings-version {
+  width: 100%;
+  flex-shrink: 0;
+  padding: 8px 16px;
+  text-align: right;
+  font-size: 0.75rem;
+  opacity: 0.7;
+  overflow-wrap: anywhere;
+}
+
 .settings-overlay {
   position: fixed;
   top: 0;

@@ -842,7 +842,12 @@
       "smtp_host": "Host SMTP",
       "smtp_host_description": "L'indirizzo del server per il servizio di posta elettronica in uscita. Viene utilizzato per inviare notifiche e altre e-mail di sistema agli utenti.",
       "smtp_password": "Password SMTP",
-      "smtp_password_description": "La password utilizzata per autenticarsi con il server SMTP. Questa credenziale consente all'applicazione di inviare e-mail attraverso il provider di servizi e-mail.",
+      "smtp_password_description": "La password utilizzata per autenticarsi con il server SMTP. Questa credenziale consente all'applicazione di inviare email attraverso il provider di servizi email.",
+      "secret_saved_placeholder": "Salvato. Inserisci un nuovo valore per sostituirlo.",
+      "secret_remove": "Rimuovi la password salvata",
+      "secret_will_be_removed": "La password salvata verrà rimossa al salvataggio.",
+      "secret_keep": "Mantienila",
+
       "smtp_port": "Porta SMTP",
       "smtp_port_description": "Il numero di porta utilizzato per connettersi al server SMTP. Le porte più comuni sono 25 (standard), 465 (SSL) e 587 (TLS).",
       "smtp_sender_address": "Indirizzo del mittente SMTP",
@@ -976,7 +981,8 @@
     "download": {
       "invalid_password": "La password di condivisione non è valida",
       "password_required": "Per scaricare questa condivisione è necessario inserire la password.",
-      "password_required_short": "Inserire la password"
+      "password_required_short": "Inserire la password",
+      "unlock": "Sblocca"
     },
     "download_limit_reached": "Scarica il limite raggiunto",
     "download_limit_reached.message": "La condivisione che si sta cercando di scaricare ha raggiunto il limite di download. Chiedere al creatore della condivisione di aumentare il limite di download.",

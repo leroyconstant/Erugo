@@ -864,6 +864,10 @@
       "smtp_host_description": "The server address for your outgoing email service. This is used to send notifications and other system emails to users.",
       "smtp_password": "SMTP Password",
       "smtp_password_description": "The password used to authenticate with your SMTP server. This credential allows your app to send emails through your email service provider.",
+      "secret_saved_placeholder": "Saved. Type a new value to replace it.",
+      "secret_remove": "Remove saved password",
+      "secret_will_be_removed": "The saved password will be removed when you save.",
+      "secret_keep": "Keep it",
       "smtp_port": "SMTP Port",
       "smtp_port_description": "The port number used to connect to your SMTP server. Common ports include 25 (standard), 465 (SSL), and 587 (TLS).",
       "smtp_sender_address": "SMTP Sender Address",
@@ -997,7 +1001,8 @@
     "download": {
       "invalid_password": "Share password is invalid",
       "password_required": "You must enter the password to download this share.",
-      "password_required_short": "Enter password"
+      "password_required_short": "Enter password",
+      "unlock": "Unlock"
     },
     "download_limit_reached": "Download Limit Reached",
     "download_limit_reached.message": "The share you are trying to download has reached its download limit. Please ask the share creator to increase the download limit.",
