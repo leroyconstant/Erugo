@@ -1,0 +1,443 @@
+# Journal des modifications du fork Erugo
+
+[Présentation et déploiement](readme.md)
+
+## Mise à jour du 1er décembre 2026
+
+| Élément | Valeur publiée |
+| --- | --- |
+| Version du fork | `0.3.2-fork.20261201-642624c` |
+| Commit de l’image | [`642624c`](https://github.com/leroyconstant/Erugo/commit/642624c1b51e92707a99eb3e61ffec4104828b06) |
+| Commit des mises à jour | [`1f000c1`](https://github.com/leroyconstant/Erugo/commit/1f000c1dc5b7030c21a215f57e921e495f2effa8) |
+| Image figée | `ghcr.io/leroyconstant/erugo@sha256:2f48928f5d12bb2ac278bfe3a42fe5cc73e9242ef7d675ef1b39bea525293c0d` |
+| Tag lié au code | `ghcr.io/leroyconstant/erugo:sha-642624c1b51e92707a99eb3e61ffec4104828b06` |
+| Tag de suivi | `ghcr.io/leroyconstant/erugo:latest` |
+| Architectures | `linux/amd64`, `linux/arm64` |
+| Validation | [GitHub Actions — exécution réussie](https://github.com/leroyconstant/Erugo/actions/runs/46613350155) |
+
+### Versions principales
+
+| Composant | Avant | Après | Détail |
+| --- | --- | --- | --- |
+| Version affichée | `sha-46860cf09bf95ead90bcefbb0e84efb5e210cde3` | `0.3.2-fork.20261201-642624c` | Version embarquée dans APP_VERSION et affichée dans le footer de l’administration pour les administrateurs. |
+| PHP / PHP-FPM | 8.3.36-r0 | 8.4.28-r0 | Runtime de production et de développement actualisé. |
+| PHP de validation | 8.3.36 et 8.4.27 | 8.4.28 et 8.5.13 | Matrice de tests GitHub Actions. |
+| Node.js de construction | 24 sur Alpine 3.24 | 26 sur Alpine 3.24 | Image Node exécutée sur la plateforme native de construction. |
+| Alpine Linux | 3.24 | 3.24, paquets actualisés | Images de base récupérées à nouveau et construction sans cache pour cette publication. |
+| Laravel | 12.71.0 | 13.44.1 | Mise à niveau du framework et de ses dépendances. |
+| Symfony HTTP Kernel / Foundation | 7.4.23 | 8.2.0 | Composants actualisés avec les correctifs de novembre. |
+| Symfony Mailer | 7.4.22 | 8.2.0 | Correctifs SMTP STARTTLS intégrés. |
+| Twig | 3.30.0 | 3.31.1 | Correctifs d’échappement et de sandbox. |
+| WebAuthn | 5.3.12 | 5.3.17 | Correctifs de validation des attestations et de traitement des données. |
+| Intervention Image | 3.11.10 | 4.4.2 | Décodage des images et encodeurs JPEG/WebP adaptés à la nouvelle API. |
+| tusd | 2.6.0 | 2.10.4 | Serveur d’envoi de fichiers actualisé. |
+| Caddy | 2.11.4-r2 | 2.11.9-r0 | Version vérifiée dans l’image publiée AMD64. |
+| OpenSSL / libssl3 | 3.5.9-r0 | 3.5.9-r2 | Révision de sécurité Alpine vérifiée dans l’image. |
+| libxml2 | 2.13.9-r2 | 2.13.9-r5 | Révision de sécurité Alpine vérifiée dans l’image. |
+| zlib | 1.3.2-r1 | 1.4-r0 | Version vérifiée dans l’image publiée. |
+| Expat / libexpat | 2.10.0-r0 | 2.11.0-r0 | Bibliothèque XML actualisée. |
+| libpq | 18.6-r0 | 18.7-r0 | Bibliothèque cliente PostgreSQL actualisée. |
+| mbedTLS | 3.6.7-r0 | 3.6.8-r0 | Bibliothèque TLS actualisée. |
+| Vue | 3.5.45 | 3.5.46 | Interface utilisateur. |
+| Vite | 6.4.5 | 8.4.0 | Construction des ressources frontend. |
+| Plugin Vue de Vite | 5.2.4 | 6.0.11 | Adaptation à la chaîne de construction récente. |
+| Plugin Laravel de Vite | 1.3.0 | 3.2.1 | Intégration Laravel/Vite actualisée. |
+| Tolgee Vue / Format ICU | 6.6.0 | 7.3.0 | Gestion des traductions. |
+| Bootstrap | 5.3.8 dans npm et 5.0.2 via CDN | 5.3.9 | CSS intégré à la construction depuis npm. |
+| Font Awesome | 6.7.2 via CDN | 7.3.1 via npm | Polices et CSS intégrés aux ressources compilées. |
+| Icônes Lucide | lucide-vue-next 0.474.0 | @lucide/vue 1.85.0 | Nouveau paquet installé sous un alias compatible avec les imports existants. |
+| PHPUnit | 11.5.57 | 13.4.8 | Exécution des tests PHP. |
+
+### Correctifs intégrés
+
+| Sujet | Comportement après correction | Origine / référence |
+| --- | --- | --- |
+| Confidentialité des partages protégés | Le nom du partage, les fichiers, le message et l’expéditeur restent masqués avant la saisie du bon mot de passe. L’API renvoie un état verrouillé. | [`f46de7b`](https://github.com/ErugoOSS/Erugo/commit/f46de7bba674672c19f23a67e389fed8134d2b8c) |
+| Téléchargement d’un fichier protégé | Le mot de passe accompagne le téléchargement individuel par POST, y compris dans les sous-dossiers. | [`f46de7b`](https://github.com/ErugoOSS/Erugo/commit/f46de7bba674672c19f23a67e389fed8134d2b8c) |
+| Sessions des visiteurs | La lecture publique du partage utilise une requête sans jeton de compte. Une erreur de mot de passe ne déconnecte pas un utilisateur. | [`f46de7b`](https://github.com/ErugoOSS/Erugo/commit/f46de7bba674672c19f23a67e389fed8134d2b8c) et correction du fork du 12 novembre |
+| Requêtes incomplètes | Caddy met en tampon jusqu’à 16 MiB avant de transmettre à PHP-FPM, pour empêcher quelques requêtes incomplètes d’occuper tous les workers. | [`5be890e`](https://github.com/ErugoOSS/Erugo/commit/5be890e2b3cdc4db047aa226e231f6e7e64acaa4) |
+| Secret SMTP | Les réponses de paramètres masquent le mot de passe, indiquent sa présence et cachent previous_value. Un champ vide conserve le secret, une suppression explicite l’efface. | [`68c9422`](https://github.com/ErugoOSS/Erugo/commit/68c942297a82b08cb131f21bd18fdcd6e2cfbaf4) |
+| Secrets SSO | Les réponses masquent client_secret et indiquent si une valeur est enregistrée. Un champ vide conserve le secret sauvegardé. | [`68c9422`](https://github.com/ErugoOSS/Erugo/commit/68c942297a82b08cb131f21bd18fdcd6e2cfbaf4) |
+| Paramètres vides | La sauvegarde normalise les valeurs nulles et évite de les enregistrer comme texte « null ». | Adaptation du correctif amont au frontend et au contrôleur du fork. |
+| Invitations de partage inversé | Une invitation peut être rouverte tant qu’aucun partage n’a été créé. La fin de l’envoi ferme l’invitation. Les jetons typés du fork et leur durée de sept jours sont conservés. | [`b57791c`](https://github.com/ErugoOSS/Erugo/commit/b57791ced974671d346b562aceb50cd057c11551) adapté au fork |
+| Serveur tusd et image | tusd passe à 2.10.4 et sudo est retiré des Dockerfiles. Les contrôles de propriété des envois et les hooks internes du fork sont conservés. | [`5b8f3cb`](https://github.com/ErugoOSS/Erugo/commit/5b8f3cb352cb6c69b0c33d62b9ff0b125456303f) et adaptations du fork |
+| Construction multiarchitecture | Les étapes Composer et Node s’exécutent sur BUILDPLATFORM. L’image finale est publiée pour AMD64 et ARM64. | [`cdb0b80`](https://github.com/ErugoOSS/Erugo/commit/cdb0b80ddfc966e6b94cc34811f5589a1dee500b) adapté à la chaîne GHCR du fork |
+| Traitement des fonds d’écran | Les appels de décodage et les encodeurs sont adaptés à Intervention Image 4. La génération et la mise en cache des miniatures WebP sont testées. | Modification du fork. |
+| Footer de l’administration | Le footer affiche uniquement APP_VERSION, avec la révision du code publiée, pour les administrateurs. | Modification du fork. |
+| Test de téléchargement | Le test attend que la création de l’archive soit terminée avant de vérifier le téléchargement individuel protégé. | [`642624c`](https://github.com/leroyconstant/Erugo/commit/642624c1b51e92707a99eb3e61ffec4104828b06) |
+
+La correction SSO de l’API native dans ErugoOSS 0.3.2 concerne des routes absentes de ce fork. Les correctifs ci-dessus sont portés sur les fonctions présentes dans le fork.
+
+### Avis de sécurité couverts par les mises à jour PHP
+
+Les 22 avis ci-dessous correspondaient aux versions de bibliothèques présentes lors de la revue. Les nouvelles versions verrouillées intègrent leurs correctifs. Leur exploitabilité dépend des fonctions effectivement utilisées par l’application. Le runtime PHP reçoit en complément les correctifs de sécurité de PHP 8.4.28 du 19 novembre 2026.
+
+| Bibliothèque | Avis | Problème corrigé | Avant | Version publiée |
+| --- | --- | --- | --- | --- |
+| `symfony/http-kernel` | [CVE-2026-133743](https://symfony.com/cve-2026-133743) | URLs influencées par les en-têtes de proxy dans certains fragments. | v7.4.23 | v8.2.0 |
+| `symfony/mailer` | [CVE-2026-133751](https://symfony.com/cve-2026-133751) | Contournement de l’obligation TLS pendant le dialogue SMTP. | v7.4.22 | v8.2.0 |
+| `symfony/mailer` | [CVE-2026-133755](https://symfony.com/cve-2026-133755) | Injection de réponses SMTP au passage vers STARTTLS. | v7.4.22 | v8.2.0 |
+| `symfony/routing` | [CVE-2026-133746](https://symfony.com/cve-2026-133746) | Génération d’une URL pointant vers un hôte externe. | v7.4.23 | v8.2.0 |
+| `symfony/routing` | [CVE-2026-133754](https://symfony.com/cve-2026-133754) | Hôte externe injecté dans un paramètre de génération d’URL. | v7.4.23 | v8.2.0 |
+| `symfony/serializer` | [CVE-2026-133761](https://symfony.com/cve-2026-133761) | Épuisement des ressources pendant le décodage de CSV. | v7.4.23 | v8.2.0 |
+| `symfony/serializer` | [CVE-2026-133752](https://symfony.com/cve-2026-133752) | Attribut Ignore non respecté dans certains chemins de désérialisation. | v7.4.23 | v8.2.0 |
+| `twig/twig` | [CVE-2026-133764](https://symfony.com/cve-2026-133764) | Contrôle de sandbox contourné par l’entrée d’un test personnalisé. | v3.30.0 | v3.31.1 |
+| `twig/twig` | [CVE-2026-133770](https://symfony.com/cve-2026-133770) | Modification d’un objet Markup depuis un modèle sandboxé. | v3.30.0 | v3.31.1 |
+| `twig/twig` | [CVE-2026-133766](https://symfony.com/cve-2026-133766) | Contrôle de sandbox contourné par les arguments dépliés. | v3.30.0 | v3.31.1 |
+| `twig/twig` | [CVE-2026-133763](https://symfony.com/cve-2026-133763) | Contrôle de sandbox contourné par le test is true. | v3.30.0 | v3.31.1 |
+| `twig/twig` | [CVE-2026-133768](https://symfony.com/cve-2026-133768) | Contournement de la liste de propriétés autorisées par le filtre join. | v3.30.0 | v3.31.1 |
+| `twig/twig` | [CVE-2026-133765](https://symfony.com/cve-2026-133765) | Contrôle de sandbox contourné par des expressions d’affectation. | v3.30.0 | v3.31.1 |
+| `twig/twig` | [CVE-2026-133767](https://symfony.com/cve-2026-133767) | Contrôle de sandbox contourné par le parent dynamique de embed. | v3.30.0 | v3.31.1 |
+| `twig/twig` | [CVE-2026-133771](https://symfony.com/cve-2026-133771) | Échappement manquant pour une variable portant le nom d’un alias de macro. | v3.30.0 | v3.31.1 |
+| `twig/twig` | [CVE-2026-133772](https://symfony.com/cve-2026-133772) | Contournement des balises autorisées par une branche guard. | v3.30.0 | v3.31.1 |
+| `web-auth/webauthn-lib` | [GHSA-rxc4-cg58-jrpw](https://github.com/web-auth/webauthn-framework/security/advisories/GHSA-rxc4-cg58-jrpw) | Allocation excessive avant validation de la longueur CBOR. | 5.3.12 | 5.3.17 |
+| `web-auth/webauthn-lib` | [GHSA-8gvp-8vj9-p3q7](https://github.com/web-auth/webauthn-framework/security/advisories/GHSA-8gvp-8vj9-p3q7) | Distinction des faux identifiants permettant une énumération des comptes. | 5.3.12 | 5.3.17 |
+| `web-auth/webauthn-lib` | [GHSA-p8cj-mmjr-5c2m](https://github.com/web-auth/webauthn-framework/security/advisories/GHSA-p8cj-mmjr-5c2m) | Statut de révocation ignoré dans certains rapports de métadonnées. | 5.3.12 | 5.3.17 |
+| `web-auth/webauthn-lib` | [GHSA-c9p6-r72h-rp3x](https://github.com/web-auth/webauthn-framework/security/advisories/GHSA-c9p6-r72h-rp3x) | Attestations falsifiées et déni de service via les certificats reçus. | 5.3.12 | 5.3.17 |
+| `web-auth/webauthn-lib` | [GHSA-2jv3-c2vg-rhc4](https://github.com/web-auth/webauthn-framework/security/advisories/GHSA-2jv3-c2vg-rhc4) | Vérification de la chaîne d’attestation omise pour un AAGUID nul. | 5.3.12 | 5.3.17 |
+| `web-auth/webauthn-lib` | [GHSA-p653-gg6c-rrjw](https://github.com/web-auth/webauthn-framework/security/advisories/GHSA-p653-gg6c-rrjw) | Métadonnées FIDO acceptées sans chaîne vers une ancre de confiance. | 5.3.12 | 5.3.17 |
+
+### Compatibilité des dépendances
+
+| Dépendance | Version retenue | Contrainte |
+| --- | --- | --- |
+| laravel/socialite | 5.30.0 | La version 5.33.0 demande phpseclib 4, alors que le client OIDC utilise phpseclib 3. Composer retient la version compatible. |
+| vue-toastification | 2.0.0-rc.5 | Branche utilisée avec Vue 3. Le tag stable 1.7.14 cible Vue 2. |
+
+### Validation de la publication
+
+| Contrôle | Résultat | Périmètre |
+| --- | --- | --- |
+| PHPUnit | 67 tests, 314 assertions réussis | PHP 8.4.28 et PHP 8.5.13 en CI. |
+| Composer | Aucun avis de vulnérabilité ni paquet abandonné signalé | Audit du verrouillage actualisé. |
+| npm | 0 vulnérabilité connue signalée | Audit du verrouillage actualisé. |
+| Conteneur | Construction, démarrage et contrôles réussis | Accès aux paramètres, hooks internes, propriété des envois, reprise, suppression et extraction ZIP bornée. |
+| Partages protégés | Contrôles réussis | Métadonnées verrouillées, mauvais mot de passe refusé, téléchargement individuel et archive avec le bon mot de passe. |
+| Requêtes incomplètes | Contrôle réussi | Le point de santé répond pendant que huit requêtes incomplètes sont ouvertes. |
+| Inventaire Alpine | Aucun correctif manquant détecté parmi les comparaisons de versions interprétées | Inventaire extrait de l’image AMD64 comparé aux bases secdb main/community d’Alpine 3.24 au 1er décembre 2026. |
+| SMTP / SSO externes | À valider dans le déploiement | Les essais avec les serveurs et identifiants externes propres à chaque installation nécessitent leur configuration. |
+
+### Paquets système — différences de l’image publiée
+
+Comparaison des inventaires APK des images AMD64 publiées le 12 novembre et le 1er décembre. Le changement de préfixe php83 vers php84 correspond à la migration du runtime et de ses extensions.
+
+| Paquet Alpine | Avant | Après |
+| --- | --- | --- |
+| `caddy` | `2.11.4-r2` | `2.11.9-r0` |
+| `glib` | `2.88.1-r1` | `2.88.4-r0` |
+| `libcrypto3` | `3.5.9-r0` | `3.5.9-r2` |
+| `libexpat` | `2.10.0-r0` | `2.11.0-r0` |
+| `libffi` | `3.5.2-r1` | `3.8.2-r0` |
+| `libpq` | `18.6-r0` | `18.7-r0` |
+| `libssl3` | `3.5.9-r0` | `3.5.9-r2` |
+| `libxml2` | `2.13.9-r2` | `2.13.9-r5` |
+| `mbedtls3` | `3.6.7-r0` | `3.6.8-r0` |
+| `php83` → `php84` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-bcmath` → `php84-bcmath` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-common` → `php84-common` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-ctype` → `php84-ctype` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-curl` → `php84-curl` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-dom` → `php84-dom` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-fileinfo` → `php84-fileinfo` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-fpm` → `php84-fpm` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-gd` → `php84-gd` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-iconv` → `php84-iconv` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-imap` → `php84-pecl-imap` | `8.3.36-r0` | `1.0.3-r0` |
+| `php83-intl` → `php84-intl` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-ldap` → `php84-ldap` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-mbstring` → `php84-mbstring` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-mysqlnd` → `php84-mysqlnd` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-openssl` → `php84-openssl` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-pdo` → `php84-pdo` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-pdo_mysql` → `php84-pdo_mysql` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-pdo_pgsql` → `php84-pdo_pgsql` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-pdo_sqlite` → `php84-pdo_sqlite` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-pecl-igbinary` → `php84-pecl-igbinary` | `3.2.17_rc1-r0` | `3.2.17_rc1-r0` |
+| `php83-pecl-memcached` → `php84-pecl-memcached` | `3.4.0-r0` | `3.4.0-r0` |
+| `php83-pecl-mongodb` → `php84-pecl-mongodb` | `2.3.3-r0` | `2.3.3-r0` |
+| `php83-pecl-msgpack` → `php84-pecl-msgpack` | `3.0.1-r0` | `3.0.1-r0` |
+| `php83-pecl-redis` → `php84-pecl-redis` | `6.3.0-r0` | `6.3.0-r0` |
+| `php83-phar` → `php84-phar` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-session` → `php84-session` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-simplexml` → `php84-simplexml` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-soap` → `php84-soap` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-sockets` → `php84-sockets` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-sodium` → `php84-sodium` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-tokenizer` → `php84-tokenizer` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-xml` → `php84-xml` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-xmlwriter` → `php84-xmlwriter` | `8.3.36-r0` | `8.4.28-r0` |
+| `php83-zip` → `php84-zip` | `8.3.36-r0` | `8.4.28-r0` |
+| `pyc` | `3.14.10-r1` | `3.14.10-r2` |
+| `python3` | `3.14.10-r1` | `3.14.10-r2` |
+| `python3-pyc` | `3.14.10-r1` | `3.14.10-r2` |
+| `python3-pycache-pyc0` | `3.14.10-r1` | `3.14.10-r2` |
+| `sudo` | `1.9.17_p2-r2` | — |
+| `zlib` | `1.3.2-r1` | `1.4-r0` |
+| `zstd-libs` | `1.5.7-r2` | `1.6.0-r1` |
+| `python3-ndbm` | — | `3.14.10-r3` |
+
+### Dépendances PHP — différences exhaustives du verrouillage
+
+Comparaison entre le commit `46860cf` du 12 novembre et le code publié `642624c`. Les versions proviennent des deux fichiers `composer.lock`. Les ajouts et retraits sont inclus.
+
+| Paquet Composer | Avant | Après | Usage |
+| --- | --- | --- | --- |
+| `brick/math` | `0.14.8` | `1.0.0` | Production |
+| `doctrine/deprecations` | `1.1.6` | `1.2.0` | Production |
+| `egulias/email-validator` | `4.0.4` | `4.0.5` | Production |
+| `fedeisas/laravel-mail-css-inliner` | `5.4.1` | `6.0.0` | Production |
+| `filp/whoops` | `2.19.2` | `2.19.3` | Développement / tests |
+| `firebase/php-jwt` | `v7.2.1` | `v7.2.2` | Production |
+| `guzzlehttp/guzzle` | `7.16.1` | `7.17.0` | Production |
+| `guzzlehttp/promises` | `2.6.0` | `2.6.2` | Production |
+| `guzzlehttp/psr7` | `2.13.2` | `2.13.6` | Production |
+| `guzzlehttp/uri-template` | `v1.0.11` | `v2.0.1` | Production |
+| `intervention/gif` | `4.2.4` | `5.0.2` | Production |
+| `intervention/image` | `3.11.10` | `4.4.2` | Production |
+| `laravel/framework` | `v12.71.0` | `v13.44.1` | Production |
+| `laravel/pail` | `v1.2.7` | `v1.3.0` | Développement / tests |
+| `laravel/pint` | `v1.32.1` | `v1.32.3` | Développement / tests |
+| `laravel/prompts` | `v0.3.26` | `v0.3.28` | Production |
+| `laravel/sail` | `v1.69.0` | `v1.71.0` | Développement / tests |
+| `laravel/sanctum` | `v4.3.3` | `v4.5.0` | Production |
+| `laravel/serializable-closure` | `v2.1.0` | `v2.2.0` | Production |
+| `laravel/tinker` | `v2.11.1` | `v3.2.0` | Production |
+| `lcobucci/jwt` | `5.6.1` | `5.7.0` | Production |
+| `league/commonmark` | `2.10.7` | `2.10.10` | Production |
+| `league/uri` | `7.10.0` | `7.10.1` | Production |
+| `league/uri-interfaces` | `7.10.0` | `7.10.1` | Production |
+| `monolog/monolog` | `3.12.1` | `3.13.0` | Production |
+| `nikic/php-parser` | `v5.9.0` | `v5.10.0` | Production |
+| `nunomaduro/collision` | `v8.9.5` | `v8.9.6` | Développement / tests |
+| `nunomaduro/termwind` | `v2.4.0` | `v2.4.1` | Production |
+| `paragonie/constant_time_encoding` | `v3.1.3` | `v3.1.5` | Production |
+| `phpseclib/phpseclib` | `3.0.58` | `3.0.59` | Production |
+| `phpstan/phpdoc-parser` | `2.4.1` | `2.5.1` | Production |
+| `phpunit/php-code-coverage` | `11.0.12` | `14.5.2` | Développement / tests |
+| `phpunit/php-file-iterator` | `5.1.1` | `7.0.2` | Développement / tests |
+| `phpunit/php-invoker` | `5.0.1` | `7.0.0` | Développement / tests |
+| `phpunit/php-text-template` | `4.0.1` | `6.0.1` | Développement / tests |
+| `phpunit/php-timer` | `7.0.1` | `9.0.0` | Développement / tests |
+| `phpunit/phpunit` | `11.5.57` | `13.4.8` | Développement / tests |
+| `ramsey/uuid` | `4.9.4` | `4.10.0` | Production |
+| `sebastian/cli-parser` | `3.0.2` | `5.0.1` | Développement / tests |
+| `sebastian/code-unit` | `3.0.3` | — | Développement / tests |
+| `sebastian/code-unit-reverse-lookup` | `4.0.1` | — | Développement / tests |
+| `sebastian/comparator` | `6.3.3` | `8.4.0` | Développement / tests |
+| `sebastian/complexity` | `4.0.1` | `6.0.0` | Développement / tests |
+| `sebastian/diff` | `6.0.2` | `9.0.1` | Développement / tests |
+| `sebastian/environment` | `7.2.1` | `9.3.3` | Développement / tests |
+| `sebastian/exporter` | `6.3.2` | `8.2.1` | Développement / tests |
+| `sebastian/file-filter` | — | `1.0.0` | Développement / tests |
+| `sebastian/git-state` | — | `1.1.0` | Développement / tests |
+| `sebastian/global-state` | `7.0.2` | `9.0.1` | Développement / tests |
+| `sebastian/lines-of-code` | `3.0.1` | `5.0.2` | Développement / tests |
+| `sebastian/object-enumerator` | `6.0.1` | `8.1.0` | Développement / tests |
+| `sebastian/object-reflector` | `4.0.1` | `6.1.0` | Développement / tests |
+| `sebastian/recursion-context` | `6.0.3` | `8.0.1` | Développement / tests |
+| `sebastian/type` | `5.1.3` | `7.0.2` | Développement / tests |
+| `sebastian/version` | `5.0.2` | `7.1.0` | Développement / tests |
+| `symfony/clock` | `v7.4.21` | `v8.2.0` | Production |
+| `symfony/console` | `v7.4.23` | `v8.2.0` | Production |
+| `symfony/css-selector` | `v7.4.22` | `v8.2.0` | Production |
+| `symfony/error-handler` | `v7.4.22` | `v8.2.0` | Production |
+| `symfony/event-dispatcher` | `v7.4.17` | `v8.2.0` | Production |
+| `symfony/finder` | `v7.4.23` | `v8.2.0` | Production |
+| `symfony/http-foundation` | `v7.4.23` | `v8.2.0` | Production |
+| `symfony/http-kernel` | `v7.4.23` | `v8.2.0` | Production |
+| `symfony/mailer` | `v7.4.22` | `v8.2.0` | Production |
+| `symfony/mime` | `v7.4.22` | `v8.2.0` | Production |
+| `symfony/polyfill-deepclone` | — | `v1.43.2` | Production |
+| `symfony/polyfill-php83` | `v1.43.0` | — | Production |
+| `symfony/polyfill-php85` | `v1.43.0` | `v1.44.0` | Production |
+| `symfony/polyfill-php86` | — | `v1.43.0` | Production |
+| `symfony/polyfill-uuid` | `v1.43.0` | — | Production |
+| `symfony/process` | `v7.4.22` | `v8.2.0` | Production |
+| `symfony/property-access` | `v7.4.23` | `v8.2.0` | Production |
+| `symfony/property-info` | `v7.4.23` | `v8.2.0` | Production |
+| `symfony/routing` | `v7.4.23` | `v8.2.0` | Production |
+| `symfony/serializer` | `v7.4.23` | `v8.2.0` | Production |
+| `symfony/string` | `v7.4.22` | `v8.2.0` | Production |
+| `symfony/translation` | `v7.4.23` | `v8.2.0` | Production |
+| `symfony/type-info` | `v7.4.23` | `v8.2.0` | Production |
+| `symfony/uid` | `v7.4.21` | `v8.2.0` | Production |
+| `symfony/var-dumper` | `v7.4.22` | `v8.2.0` | Production |
+| `symfony/yaml` | `v7.4.23` | `v8.2.0` | Développement / tests |
+| `theseer/tokenizer` | `1.3.1` | — | Développement / tests |
+| `twig/twig` | `v3.30.0` | `v3.31.1` | Production |
+| `vlucas/phpdotenv` | `v5.8.0` | `v5.8.1` | Production |
+| `web-auth/webauthn-lib` | `5.3.12` | `5.3.17` | Production |
+| `webmozart/assert` | `2.5.0` | `2.5.1` | Production |
+
+### Dépendances JavaScript — différences exhaustives du verrouillage
+
+Les chemins correspondent aux entrées de `package-lock.json`. Les modules natifs optionnels de chaque plateforme sont inclus, ainsi que les paquets ajoutés ou retirés lors du passage à Vite 8.
+
+| Entrée npm | Avant | Après |
+| --- | --- | --- |
+| `@babel/helper-string-parser` | `7.29.13` | `7.29.15` |
+| `@babel/parser` | `7.29.13` | `7.29.15` |
+| `@babel/types` | `7.29.11` | `7.29.15` |
+| `@esbuild/aix-ppc64` | `0.25.12` | — |
+| `@esbuild/android-arm` | `0.25.12` | — |
+| `@esbuild/android-arm64` | `0.25.12` | — |
+| `@esbuild/android-x64` | `0.25.12` | — |
+| `@esbuild/darwin-arm64` | `0.25.12` | — |
+| `@esbuild/darwin-x64` | `0.25.12` | — |
+| `@esbuild/freebsd-arm64` | `0.25.12` | — |
+| `@esbuild/freebsd-x64` | `0.25.12` | — |
+| `@esbuild/linux-arm` | `0.25.12` | — |
+| `@esbuild/linux-arm64` | `0.25.12` | — |
+| `@esbuild/linux-ia32` | `0.25.12` | — |
+| `@esbuild/linux-loong64` | `0.25.12` | — |
+| `@esbuild/linux-mips64el` | `0.25.12` | — |
+| `@esbuild/linux-ppc64` | `0.25.12` | — |
+| `@esbuild/linux-riscv64` | `0.25.12` | — |
+| `@esbuild/linux-s390x` | `0.25.12` | — |
+| `@esbuild/linux-x64` | `0.25.12` | — |
+| `@esbuild/netbsd-arm64` | `0.25.12` | — |
+| `@esbuild/netbsd-x64` | `0.25.12` | — |
+| `@esbuild/openbsd-arm64` | `0.25.12` | — |
+| `@esbuild/openbsd-x64` | `0.25.12` | — |
+| `@esbuild/openharmony-arm64` | `0.25.12` | — |
+| `@esbuild/sunos-x64` | `0.25.12` | — |
+| `@esbuild/win32-arm64` | `0.25.12` | — |
+| `@esbuild/win32-ia32` | `0.25.12` | — |
+| `@esbuild/win32-x64` | `0.25.12` | — |
+| `@fortawesome/fontawesome-free` | — | `7.3.1` |
+| `@oxc-project/types` | — | `0.160.0` |
+| `@rolldown/binding-android-arm-eabi` | — | `1.3.4` |
+| `@rolldown/binding-android-arm64` | — | `1.3.4` |
+| `@rolldown/binding-darwin-arm64` | — | `1.3.4` |
+| `@rolldown/binding-darwin-x64` | — | `1.3.4` |
+| `@rolldown/binding-freebsd-x64` | — | `1.3.4` |
+| `@rolldown/binding-linux-arm-gnueabihf` | — | `1.3.4` |
+| `@rolldown/binding-linux-arm64-gnu` | — | `1.3.4` |
+| `@rolldown/binding-linux-arm64-musl` | — | `1.3.4` |
+| `@rolldown/binding-linux-ppc64-gnu` | — | `1.3.4` |
+| `@rolldown/binding-linux-s390x-gnu` | — | `1.3.4` |
+| `@rolldown/binding-linux-x64-gnu` | — | `1.3.4` |
+| `@rolldown/binding-linux-x64-musl` | — | `1.3.4` |
+| `@rolldown/binding-openharmony-arm64` | — | `1.3.4` |
+| `@rolldown/binding-wasm32-wasi` | — | `1.3.4` |
+| `@rolldown/binding-win32-arm64-msvc` | — | `1.3.4` |
+| `@rolldown/binding-win32-x64-msvc` | — | `1.3.4` |
+| `@rolldown/pluginutils` | — | `1.1.1` |
+| `@rollup/rollup-android-arm-eabi` | `4.67.5` | — |
+| `@rollup/rollup-android-arm64` | `4.67.5` | — |
+| `@rollup/rollup-android-x64` | `4.67.5` | — |
+| `@rollup/rollup-darwin-arm64` | `4.67.5` | — |
+| `@rollup/rollup-darwin-x64` | `4.67.5` | — |
+| `@rollup/rollup-freebsd-arm64` | `4.67.5` | — |
+| `@rollup/rollup-freebsd-x64` | `4.67.5` | — |
+| `@rollup/rollup-linux-arm-gnueabihf` | `4.67.5` | — |
+| `@rollup/rollup-linux-arm-musleabihf` | `4.67.5` | — |
+| `@rollup/rollup-linux-arm64-gnu` | `4.67.5` | — |
+| `@rollup/rollup-linux-arm64-musl` | `4.67.5` | — |
+| `@rollup/rollup-linux-loong64-gnu` | `4.67.5` | — |
+| `@rollup/rollup-linux-loong64-musl` | `4.67.5` | — |
+| `@rollup/rollup-linux-ppc64-gnu` | `4.67.5` | — |
+| `@rollup/rollup-linux-ppc64-musl` | `4.67.5` | — |
+| `@rollup/rollup-linux-riscv64-gnu` | `4.67.5` | — |
+| `@rollup/rollup-linux-riscv64-musl` | `4.67.5` | — |
+| `@rollup/rollup-linux-s390x-gnu` | `4.67.5` | — |
+| `@rollup/rollup-linux-x64-gnu` | `4.67.5` | — |
+| `@rollup/rollup-linux-x64-musl` | `4.67.5` | — |
+| `@rollup/rollup-openbsd-x64` | `4.67.5` | — |
+| `@rollup/rollup-openharmony-arm64` | `4.67.5` | — |
+| `@rollup/rollup-win32-arm64-msvc` | `4.67.5` | — |
+| `@rollup/rollup-win32-ia32-msvc` | `4.67.5` | — |
+| `@rollup/rollup-win32-x64-gnu` | `4.67.5` | — |
+| `@rollup/rollup-win32-x64-msvc` | `4.67.5` | — |
+| `@tolgee/core` | `6.6.0` | `7.3.0` |
+| `@tolgee/format-icu` | `6.6.0` | `7.3.0` |
+| `@tolgee/vue` | `6.6.0` | `7.3.0` |
+| `@tolgee/web` | `6.6.0` | `7.3.0` |
+| `@types/estree` | `1.0.10` | — |
+| `@vitejs/plugin-vue` | `5.2.4` | `6.0.11` |
+| `@vue/compiler-core` | `3.5.45` | `3.5.46` |
+| `@vue/compiler-dom` | `3.5.45` | `3.5.46` |
+| `@vue/compiler-sfc` | `3.5.45` | `3.5.46` |
+| `@vue/compiler-ssr` | `3.5.45` | `3.5.46` |
+| `@vue/reactivity` | `3.5.45` | `3.5.46` |
+| `@vue/runtime-core` | `3.5.45` | `3.5.46` |
+| `@vue/runtime-dom` | `3.5.45` | `3.5.46` |
+| `@vue/server-renderer` | `3.5.45` | `3.5.46` |
+| `@vue/shared` | `3.5.45` | `3.5.46` |
+| `autoprefixer` | `10.6.2` | `10.7.1` |
+| `baseline-browser-mapping` | `2.11.35` | `2.11.41` |
+| `bootstrap` | `5.3.8` | `5.3.9` |
+| `browserslist` | `4.29.5` | `4.29.6` |
+| `caniuse-lite` | `1.0.30001822` | `1.0.30001829` |
+| `csstype` | `3.2.3` | `3.2.4` |
+| `electron-to-chromium` | `1.5.477` | `1.5.496` |
+| `esbuild` | `0.25.12` | — |
+| `laravel-vite-plugin` | `1.3.0` | `3.2.1` |
+| `lightningcss` | — | `1.33.0` |
+| `lightningcss-android-arm64` | — | `1.33.0` |
+| `lightningcss-darwin-arm64` | — | `1.33.0` |
+| `lightningcss-darwin-x64` | — | `1.33.0` |
+| `lightningcss-freebsd-x64` | — | `1.33.0` |
+| `lightningcss-linux-arm-gnueabihf` | — | `1.33.0` |
+| `lightningcss-linux-arm64-gnu` | — | `1.33.0` |
+| `lightningcss-linux-arm64-musl` | — | `1.33.0` |
+| `lightningcss-linux-x64-gnu` | — | `1.33.0` |
+| `lightningcss-linux-x64-musl` | — | `1.33.0` |
+| `lightningcss-win32-arm64-msvc` | — | `1.33.0` |
+| `lightningcss-win32-x64-msvc` | — | `1.33.0` |
+| `lucide-vue-next` | `0.474.0` | `1.85.0` |
+| `napi-windows-process-start-time` | — | `0.1.0` |
+| `node-releases` | `2.0.63` | `2.0.66` |
+| `postcss` | `8.5.32` | `8.5.34` |
+| `rolldown` | — | `1.3.4` |
+| `rollup` | `4.67.5` | — |
+| `sass` | `1.107.1` | `1.108.2` |
+| `sass-embedded` | `1.107.1` | `1.108.2` |
+| `sass-embedded-all-unknown` | `1.107.1` | `1.108.2` |
+| `sass-embedded-android-arm` | `1.107.1` | `1.108.2` |
+| `sass-embedded-android-arm64` | `1.107.1` | `1.108.2` |
+| `sass-embedded-android-riscv64` | `1.107.1` | `1.108.2` |
+| `sass-embedded-android-x64` | `1.107.1` | `1.108.2` |
+| `sass-embedded-darwin-arm64` | `1.107.1` | `1.108.2` |
+| `sass-embedded-darwin-x64` | `1.107.1` | `1.108.2` |
+| `sass-embedded-linux-arm` | `1.107.1` | `1.108.2` |
+| `sass-embedded-linux-arm64` | `1.107.1` | `1.108.2` |
+| `sass-embedded-linux-musl-arm` | `1.107.1` | `1.108.2` |
+| `sass-embedded-linux-musl-arm64` | `1.107.1` | `1.108.2` |
+| `sass-embedded-linux-musl-riscv64` | `1.107.1` | `1.108.2` |
+| `sass-embedded-linux-musl-x64` | `1.107.1` | `1.108.2` |
+| `sass-embedded-linux-riscv64` | `1.107.1` | `1.108.2` |
+| `sass-embedded-linux-x64` | `1.107.1` | `1.108.2` |
+| `sass-embedded-unknown-all` | `1.107.1` | `1.108.2` |
+| `sass-embedded-win32-arm64` | `1.107.1` | `1.108.2` |
+| `sass-embedded-win32-x64` | `1.107.1` | `1.108.2` |
+| `source-map-js` | `1.2.2` | `1.3.0` |
+| `update-browserslist-db` | `1.3.4` | `1.4.0` |
+| `vite` | `6.4.5` | `8.4.0` |
+| `vue` | `3.5.45` | `3.5.46` |
+
+Les modules dont la version est identique dans les deux verrouillages sont consultables dans `composer.lock` et `package-lock.json` du commit publié.
+
+### Liens de suivi
+
+| Ressource | Lien |
+| --- | --- |
+| Diff complet de cette mise à jour | [46860cf → 642624c](https://github.com/leroyconstant/Erugo/compare/46860cf09bf95ead90bcefbb0e84efb5e210cde3...642624c1b51e92707a99eb3e61ffec4104828b06) |
+| Notes de sécurité du fork | [docs/SECURITY-UPGRADE.md](docs/SECURITY-UPGRADE.md) |
+| Notes ErugoOSS 0.3.1 | [Correctifs amont](https://erugo.app/docs/releases/0-3-1/) |
+| Publication amont 0.3.2 | [ErugoOSS v0.3.2](https://github.com/ErugoOSS/Erugo/releases/tag/v0.3.2) |
+
+## Historique antérieur du fork
+
+Modifications intégrées avant la mise à jour du 1er décembre. Les versions indiquées dans ce tableau décrivent leur état au moment de chaque commit.
+
+| Commit | Modification | Effet concret |
+| --- | --- | --- |
+| [962fed3](https://github.com/leroyconstant/Erugo/commit/962fed304871186104c815fda794888eff84c8d8) | Mise à jour du runtime PHP et des dépendances ; fiabilisation du démarrage | Image Alpine 3.24 avec PHP 8.3.36 minimum, dépendances actualisées, désactivation du suivi natif des envois par les sessions PHP et initialisation des répertoires persistants et de SQLite avant les migrations. |
+| [ce93a4b](https://github.com/leroyconstant/Erugo/commit/ce93a4bb6a8099300d74d804004479e4c28282e1) | Publication sur GitHub Container Registry | Images `linux/amd64` et `linux/arm64`, publiées après les vérifications PHP et conteneur. |
+| [37b9feb](https://github.com/leroyconstant/Erugo/commit/37b9febe6fef2ea89de9de980f029d3519afa4f6) | Ajustement de la chaîne de publication | Limites de durée des tâches CI et relance de la publication GHCR. |
+| [26d38dd](https://github.com/leroyconstant/Erugo/commit/26d38ddc2207cb1497fc934573b921170f1682fa) | Contrôles d’accès, sessions, envois et archives ZIP | Paramètres réservés aux administrateurs, contrôle de propriété des envois tus, hooks internes protégés, jetons de types distincts, cookies de renouvellement protégés, vérification de l’adresse e-mail pour le rattachement et la création automatiques SSO, extraction ZIP bornée et protection contre la traversée de chemins. Les extensions tus de concaténation et de longueur différée sont refusées pour éviter le contournement des contrôles. |
+| [1e4ef16](https://github.com/leroyconstant/Erugo/commit/1e4ef16439580f3ef539bbf42b0206755ed0fb88) | Révocation durable des jetons | Une réactivation de compte ou un changement de rôle ne rend plus valides des jetons déjà révoqués. |
+| [4bb0f33](https://github.com/leroyconstant/Erugo/commit/4bb0f33e73d12167fe4426b6ee2ddfec1a179362) | Traductions françaises de la page « À propos de » | Les 21 clés utilisées par la page disposent de libellés français, notamment pour les boutons, les crédits et les informations système. |
+| [46860cf](https://github.com/leroyconstant/Erugo/commit/46860cf09bf95ead90bcefbb0e84efb5e210cde3) | Ouverture des liens sans session Erugo | Suppression de l’en-tête Bearer null sur la lecture publique et affichage d’une erreur de chargement en cas d’échec. |
+
