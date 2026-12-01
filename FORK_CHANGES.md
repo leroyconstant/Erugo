@@ -4,6 +4,9 @@
 
 ## Mise à jour du 1er décembre 2026
 
+<details>
+<summary>Version publiée et image Docker</summary>
+
 | Élément | Valeur publiée |
 | --- | --- |
 | Version du fork | `0.3.2-fork.20261201-642624c` |
@@ -15,7 +18,10 @@
 | Architectures | `linux/amd64`, `linux/arm64` |
 | Validation | [GitHub Actions — exécution réussie](https://github.com/leroyconstant/Erugo/actions/runs/46613350155) |
 
-### Versions principales
+</details>
+
+<details>
+<summary>Versions principales</summary>
 
 | Composant | Avant | Après | Détail |
 | --- | --- | --- | --- |
@@ -48,7 +54,10 @@
 | Icônes Lucide | lucide-vue-next 0.474.0 | @lucide/vue 1.85.0 | Nouveau paquet installé sous un alias compatible avec les imports existants. |
 | PHPUnit | 11.5.57 | 13.4.8 | Exécution des tests PHP. |
 
-### Correctifs intégrés
+</details>
+
+<details>
+<summary>Correctifs intégrés</summary>
 
 | Sujet | Comportement après correction | Origine / référence |
 | --- | --- | --- |
@@ -68,7 +77,10 @@
 
 La correction SSO de l’API native dans ErugoOSS 0.3.2 concerne des routes absentes de ce fork. Les correctifs ci-dessus sont portés sur les fonctions présentes dans le fork.
 
-### Avis de sécurité couverts par les mises à jour PHP
+</details>
+
+<details>
+<summary>Avis de sécurité couverts par les mises à jour PHP</summary>
 
 Les 22 avis ci-dessous correspondaient aux versions de bibliothèques présentes lors de la revue. Les nouvelles versions verrouillées intègrent leurs correctifs. Leur exploitabilité dépend des fonctions effectivement utilisées par l’application. Le runtime PHP reçoit en complément les correctifs de sécurité de PHP 8.4.28 du 19 novembre 2026.
 
@@ -97,14 +109,20 @@ Les 22 avis ci-dessous correspondaient aux versions de bibliothèques présentes
 | `web-auth/webauthn-lib` | [GHSA-2jv3-c2vg-rhc4](https://github.com/web-auth/webauthn-framework/security/advisories/GHSA-2jv3-c2vg-rhc4) | Vérification de la chaîne d’attestation omise pour un AAGUID nul. | 5.3.12 | 5.3.17 |
 | `web-auth/webauthn-lib` | [GHSA-p653-gg6c-rrjw](https://github.com/web-auth/webauthn-framework/security/advisories/GHSA-p653-gg6c-rrjw) | Métadonnées FIDO acceptées sans chaîne vers une ancre de confiance. | 5.3.12 | 5.3.17 |
 
-### Compatibilité des dépendances
+</details>
+
+<details>
+<summary>Compatibilité des dépendances</summary>
 
 | Dépendance | Version retenue | Contrainte |
 | --- | --- | --- |
 | laravel/socialite | 5.30.0 | La version 5.33.0 demande phpseclib 4, alors que le client OIDC utilise phpseclib 3. Composer retient la version compatible. |
 | vue-toastification | 2.0.0-rc.5 | Branche utilisée avec Vue 3. Le tag stable 1.7.14 cible Vue 2. |
 
-### Validation de la publication
+</details>
+
+<details>
+<summary>Validation de la publication</summary>
 
 | Contrôle | Résultat | Périmètre |
 | --- | --- | --- |
@@ -117,7 +135,10 @@ Les 22 avis ci-dessous correspondaient aux versions de bibliothèques présentes
 | Inventaire Alpine | Aucun correctif manquant détecté parmi les comparaisons de versions interprétées | Inventaire extrait de l’image AMD64 comparé aux bases secdb main/community d’Alpine 3.24 au 1er décembre 2026. |
 | SMTP / SSO externes | À valider dans le déploiement | Les essais avec les serveurs et identifiants externes propres à chaque installation nécessitent leur configuration. |
 
-### Paquets système — différences de l’image publiée
+</details>
+
+<details>
+<summary>Paquets système — différences de l’image publiée</summary>
 
 Comparaison des inventaires APK des images AMD64 publiées le 12 novembre et le 1er décembre. Le changement de préfixe php83 vers php84 correspond à la migration du runtime et de ses extensions.
 
@@ -176,7 +197,10 @@ Comparaison des inventaires APK des images AMD64 publiées le 12 novembre et le 
 | `zstd-libs` | `1.5.7-r2` | `1.6.0-r1` |
 | `python3-ndbm` | — | `3.14.10-r3` |
 
-### Dépendances PHP — différences exhaustives du verrouillage
+</details>
+
+<details>
+<summary>Dépendances PHP — différences exhaustives du verrouillage</summary>
 
 Comparaison entre le commit `46860cf` du 12 novembre et le code publié `642624c`. Les versions proviennent des deux fichiers `composer.lock`. Les ajouts et retraits sont inclus.
 
@@ -269,7 +293,10 @@ Comparaison entre le commit `46860cf` du 12 novembre et le code publié `642624c
 | `web-auth/webauthn-lib` | `5.3.12` | `5.3.17` | Production |
 | `webmozart/assert` | `2.5.0` | `2.5.1` | Production |
 
-### Dépendances JavaScript — différences exhaustives du verrouillage
+</details>
+
+<details>
+<summary>Dépendances JavaScript — différences exhaustives du verrouillage</summary>
 
 Les chemins correspondent aux entrées de `package-lock.json`. Les modules natifs optionnels de chaque plateforme sont inclus, ainsi que les paquets ajoutés ou retirés lors du passage à Vite 8.
 
@@ -418,7 +445,10 @@ Les chemins correspondent aux entrées de `package-lock.json`. Les modules natif
 
 Les modules dont la version est identique dans les deux verrouillages sont consultables dans `composer.lock` et `package-lock.json` du commit publié.
 
-### Liens de suivi
+</details>
+
+<details>
+<summary>Liens de suivi</summary>
 
 | Ressource | Lien |
 | --- | --- |
@@ -427,7 +457,10 @@ Les modules dont la version est identique dans les deux verrouillages sont consu
 | Notes ErugoOSS 0.3.1 | [Correctifs amont](https://erugo.app/docs/releases/0-3-1/) |
 | Publication amont 0.3.2 | [ErugoOSS v0.3.2](https://github.com/ErugoOSS/Erugo/releases/tag/v0.3.2) |
 
-## Historique antérieur du fork
+</details>
+
+<details>
+<summary>Historique antérieur du fork</summary>
 
 Modifications intégrées avant la mise à jour du 1er décembre. Les versions indiquées dans ce tableau décrivent leur état au moment de chaque commit.
 
@@ -441,3 +474,4 @@ Modifications intégrées avant la mise à jour du 1er décembre. Les versions i
 | [4bb0f33](https://github.com/leroyconstant/Erugo/commit/4bb0f33e73d12167fe4426b6ee2ddfec1a179362) | Traductions françaises de la page « À propos de » | Les 21 clés utilisées par la page disposent de libellés français, notamment pour les boutons, les crédits et les informations système. |
 | [46860cf](https://github.com/leroyconstant/Erugo/commit/46860cf09bf95ead90bcefbb0e84efb5e210cde3) | Ouverture des liens sans session Erugo | Suppression de l’en-tête Bearer null sur la lecture publique et affichage d’une erreur de chargement en cas d’échec. |
 
+</details>
