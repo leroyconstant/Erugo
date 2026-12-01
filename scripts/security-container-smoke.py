@@ -133,8 +133,15 @@ assert request("GET", "/api/shares/" + share_id, headers={"X-Share-Password": "w
 status, _, body = request("GET", "/api/shares/" + share_id, headers={"X-Share-Password": "review-share-password"})
 assert status == 200, (status, body)
 assert json.loads(body)["data"]["share"]["file_count"] == 2
-status, _, body = request("POST", "/api/shares/" + share_id + "/download/file/folder/small.txt", {"password": "review-share-password"})
-assert status == 200 and body == b"hello", (status, body[:100])
+for attempt in range(30):
+    status, _, body = request("POST", "/api/shares/" + share_id + "/download/file/folder/small.txt", {"password": "review-share-password"})
+    if status == 200:
+        assert body == b"hello", body[:100]
+        break
+    assert status == 400 and json.loads(body).get("error") == "Share is not ready", (status, body[:100])
+    time.sleep(0.5)
+else:
+    raise AssertionError((status, body[:100]))
 assert request("GET", "/api/shares/" + share_id + "/download/file/folder/small.txt")[0] == 401
 for attempt in range(30):
     status, _, body = request("POST", "/api/shares/" + share_id + "/download", {"password": "review-share-password"})
