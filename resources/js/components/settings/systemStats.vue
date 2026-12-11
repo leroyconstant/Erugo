@@ -87,6 +87,7 @@ const splitSize = (formatted) => {
 }
 
 const storage = computed(() => stats.value?.storage || {})
+const diskMeasured = computed(() => typeof storage.value.disk_usage_percent === 'number' && Number.isFinite(storage.value.disk_usage_percent))
 const diskUsed = computed(() => splitSize(storage.value.disk_used_formatted))
 // Matches the meter: amber over 80% used, red over 95%
 const diskPillClass = computed(() => {
@@ -193,12 +194,13 @@ const initials = (name) =>
               <h2>{{ $t('settings.stats.storage.card_title') }}</h2>
               <p>{{ $t('settings.stats.storage.card_description') }}</p>
             </div>
-            <span class="sp-pill small" :class="diskPillClass">
+            <span v-if="diskMeasured" class="sp-pill small" :class="diskPillClass">
               {{ $t('settings.stats.storage.available_badge', { percent: diskAvailablePercent }) }}
             </span>
           </div>
 
-          <div class="disk-value">
+          <p v-if="!diskMeasured">{{ $t('settings.about.storage_unavailable') }}</p>
+          <div v-if="diskMeasured" class="disk-value">
             <strong>
               {{ diskUsed.value }} <span>{{ diskUsed.unit }}</span>
             </strong>
@@ -206,6 +208,7 @@ const initials = (name) =>
             <b>{{ storage.disk_usage_percent }}%</b>
           </div>
           <div
+            v-if="diskMeasured"
             class="disk-track"
             role="meter"
             :aria-label="$t('settings.stats.storage.disk_usage')"
@@ -219,7 +222,7 @@ const initials = (name) =>
               :style="{ width: `${storage.disk_usage_percent}%` }"
             ></span>
           </div>
-          <div class="disk-legend">
+          <div v-if="diskMeasured" class="disk-legend">
             <span><i></i>{{ $t('settings.stats.storage.used_legend', { amount: storage.disk_used_formatted }) }}</span>
             <span>{{ $t('settings.stats.storage.free_legend', { amount: storage.disk_free_formatted }) }}</span>
           </div>
@@ -230,14 +233,14 @@ const initials = (name) =>
               <strong>
                 {{ logical.value }} <small>{{ logical.unit }}</small>
               </strong>
-              <em>{{ storage.shares_usage_percent }}% {{ $t('settings.stats.storage.of_disk') }}</em>
+              <em v-if="diskMeasured">{{ storage.shares_usage_percent }}% {{ $t('settings.stats.storage.of_disk') }}</em>
             </div>
             <div>
               <span>{{ $t('settings.stats.storage.physical_label') }}</span>
               <strong>
                 {{ physical.value }} <small>{{ physical.unit }}</small>
               </strong>
-              <em>{{ storage.physical_usage_percent }}% {{ $t('settings.stats.storage.of_disk') }}</em>
+              <em v-if="diskMeasured">{{ storage.physical_usage_percent }}% {{ $t('settings.stats.storage.of_disk') }}</em>
             </div>
             <div>
               <span>{{ $t('settings.stats.storage.difference') }}</span>

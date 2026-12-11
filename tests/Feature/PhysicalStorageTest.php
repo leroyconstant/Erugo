@@ -206,6 +206,9 @@ class PhysicalStorageTest extends TestCase
             ->assertJsonPath('data.storage.disk_total_formatted', null)
             ->assertJsonPath('data.storage.disk_used_formatted', null)
             ->assertJsonPath('data.storage.logical_bytes', 0);
+        $this->getJson('/api/stats')->assertOk()
+            ->assertJsonPath('data.storage.shares_usage_percent', null)
+            ->assertJsonPath('data.storage.physical_usage_percent', null);
     }
 
     public function test_stats_endpoint_includes_physical_storage_keys(): void
