@@ -5,6 +5,13 @@
 ## Mise à jour du 11 décembre 2026 — Erugo 0.4.0
 
 <details>
+<summary>Correctif de traduction — paramètres du système</summary>
+
+Les libellés de l’onglet « Licence Pro des applications mobiles » sont traduits en français : titre, clé de licence, texte de saisie, description et lien d’achat. Les traductions manquantes du titre « Remplacement des fichiers » et de la confirmation de suppression d’un fournisseur d’authentification sont également ajoutées.
+
+</details>
+
+<details>
 <summary>Image Docker publiée et résultats de validation</summary>
 
 | Élément | Valeur |

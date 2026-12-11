@@ -988,7 +988,16 @@
       "smtp_username": "Nom d'utilisateur SMTP",
       "smtp_username_description": "Le nom d'utilisateur requis pour s'authentifier auprès de votre serveur SMTP. Il s'agit généralement de l'adresse mail ou du nom de compte associé à votre service de messagerie.",
       "upload_modes": "Modes de téléchargement",
-      "your_auth_providers": "Vos fournisseurs d'authentification"
+      "your_auth_providers": "Vos fournisseurs d'authentification",
+      "licence": {
+        "description": "La licence Pro permet à tous les utilisateurs de votre instance Erugo de profiter de toutes les fonctionnalités des applications mobiles Erugo, sans achat individuel dans l’application. Les fonctionnalités Pro sont automatiquement activées lorsqu’ils se connectent à un serveur disposant d’une licence.",
+        "label": "Clé de licence",
+        "learn_more": "En savoir plus et acheter une licence",
+        "placeholder": "Collez votre clé de licence ici…",
+        "title": "Licence Pro des applications mobiles"
+      },
+      "file_replacement": "Remplacement des fichiers",
+      "delete_auth_provider_confirmation": "Voulez-vous vraiment supprimer ce fournisseur d’authentification ?"
     },
     "system_auth_provider_info_link": "À propos",
     "table": {
