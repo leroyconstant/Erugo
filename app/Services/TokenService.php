@@ -19,7 +19,8 @@ class TokenService
             $version = $payload->get('sv');
             if (!$user || !$user->active || !is_string($version)
                 || !hash_equals($user->sessionVersion(), $version)
-                || !in_array($payload->get('kind'), $kinds, true)) {
+                || !in_array(\App\Support\AuthTokens::payloadKind($payload), $kinds, true)
+                || !\App\Support\AuthTokens::payloadIsCurrent($payload, $user)) {
                 return null;
             }
             return $user;
@@ -30,13 +31,14 @@ class TokenService
 
     public function issue(User $user, string $kind = 'access', int $minutes = 60): string
     {
+        $user->refresh();
         abort_unless($user->active, 403, 'Account unavailable');
         $jwt = app('tymon.jwt');
         $ttl = $jwt->factory()->getTTL();
         $claims = $jwt->getCustomClaims();
         try {
             $jwt->factory()->setTTL($minutes);
-            return $jwt->claims(['kind' => $kind])->fromUser($user);
+            return $jwt->claims(['kind' => $kind, 'typ' => $kind === 'invite' ? 'guest' : $kind])->fromUser($user);
         } finally {
             $jwt->factory()->setTTL($ttl);
             $jwt->claims($claims);

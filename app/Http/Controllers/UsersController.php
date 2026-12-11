@@ -2,16 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AuthTokens;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Support\Facades\Password as PasswordFacade;
 use App\Models\User;
+use App\Services\PasswordTokens;
+use App\Services\AccountActivation;
 use App\Models\ReverseShareInvite;
 use Illuminate\Support\Facades\Hash;
 use App\Mail\accountCreatedMail;
 use App\Jobs\sendEmail;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class UsersController extends Controller
@@ -28,7 +32,7 @@ class UsersController extends Controller
       ], 401);
     }
 
-  
+
     $user->linked_accounts = $user->authProviders->map(function ($provider) {
       return [
         'id' => $provider->id,
@@ -53,14 +57,14 @@ class UsersController extends Controller
   public function unlinkProvider($providerId)
   {
     $user = Auth::user();
-    
+
     if (!$user) {
       return response()->json([
         'status' => 'error',
         'message' => 'Unauthorized'
       ], 401);
     }
-    
+
     // Check if provider exists and is linked to user
     $linkedProvider = $user->authProviders()->where('auth_provider_id', $providerId)->first();
     if (!$linkedProvider) {
@@ -69,7 +73,7 @@ class UsersController extends Controller
         'message' => 'Provider not linked to this account'
       ], 404);
     }
-    
+
     // Check if this is the only authentication method
     if ($user->authProviders()->count() <= 1 && !$user->password) {
       return response()->json([
@@ -77,17 +81,18 @@ class UsersController extends Controller
         'message' => 'Cannot unlink the only authentication method. Please set a password first.'
       ], 400);
     }
-    
+
     try {
       $user->authProviders()->detach($providerId);
       return response()->json([
-        'status' => 'success', 
+        'status' => 'success',
         'message' => 'Provider unlinked successfully'
       ]);
     } catch (\Exception $e) {
+      \Log::error('Failed to unlink provider for user ' . $user->id . ': ' . $e->getMessage());
       return response()->json([
         'status' => 'error',
-        'message' => 'Failed to unlink provider: ' . $e->getMessage()
+        'message' => 'Failed to unlink provider'
       ], 500);
     }
   }
@@ -98,10 +103,17 @@ class UsersController extends Controller
 
     $user = Auth::user();
 
+    User::normalizeRequestEmail($request);
+
+    // Changing the email needs the current password too. Otherwise anyone
+    // holding a stolen session could move the account to their own address,
+    // reset the password there and keep the account.
+    $emailChanging = $request->filled('email') && $request->input('email') !== $user->email;
+
     $validator = Validator::make($request->all(), [
       'password' => ['sometimes', 'confirmed', Password::min(8)],
       'current_password' => [
-        'required_with:password',
+        \Illuminate\Validation\Rule::requiredIf(fn () => $request->filled('password') || $emailChanging),
         function ($attribute, $value, $fail) {
           if (!Hash::check($value, Auth::user()->password)) {
             $fail('The current password is incorrect.');
@@ -131,20 +143,48 @@ class UsersController extends Controller
     }
 
     try {
-      $user->update($validator->validated());
+      $data = $validator->validated();
+      $oldEmail = $user->email;
+
+      $user->fill($data);
+
+      // A changed email isn't trusted for SSO email matching or reverse-share
+      // invites until a password reset link sent to it has been used.
+      if (array_key_exists('email', $data) && $user->email !== $oldEmail) {
+        $user->email_unconfirmed = true;
+      }
 
       if ($unsetMustChangePassword) {
         $user->must_change_password = false;
-        $user->save();
+        // Sign out every other session. This browser gets a new refresh
+        // cookie below, so it stays signed in.
+        $user->token_version = (int) $user->token_version + 1;
       }
 
-      return response()->json([
+      $user->save();
+
+      $response = response()->json([
         'status' => 'success',
         'message' => 'Profile updated successfully',
         'data' => [
           'user' => $user
         ]
       ]);
+
+      if ($unsetMustChangePassword) {
+        $minutes = (int) config('jwt.refresh_token_ttl.web');
+        $response->withCookie(cookie(
+          'refresh_token',
+          AuthTokens::issueRefreshToken($user, $minutes),
+          $minutes,
+          null,
+          null,
+          $request->isSecure(),
+          true
+        ));
+      }
+
+      return $response;
     } catch (\Exception $e) {
       return response()->json(
         ['status' => 'error', 'message' => 'Failed to update profile'],
@@ -171,6 +211,8 @@ class UsersController extends Controller
   //create a new user
   public function create(Request $request)
   {
+    $request->merge(['email' => strtolower(trim($request->email ?? ''))]);
+
     $validator = Validator::make($request->all(), [
       'email' => ['required', 'email', 'unique:users,email'],
       'name' => ['required', 'string', 'max:255'],
@@ -191,34 +233,20 @@ class UsersController extends Controller
     }
 
     try {
-      $user = User::create([
+      $user = User::createAccount([
         'email' => $request->email,
         'name' => $request->name,
-        'admin' => $request->admin,
         'password' => Hash::make(Str::random(20)),
+      ], [
+        'admin' => (bool) $request->admin,
         'active' => true,
         'must_change_password' => false,
       ]);
 
-      // Migrate any existing reverse share invites to the new user
-      // This is in its own try-catch so it doesn't prevent the password email from being sent
-      try {
-        $existingInvites = ReverseShareInvite::where('recipient_email', $user->email)->get();
-        foreach ($existingInvites as $invite) {
-          // Delete the old guest user if it exists
-          if ($invite->guestUser && $invite->guestUser->is_guest) {
-            $invite->guestUser->delete();
-          }
-          // Point the invite to the new real user
-          $invite->guest_user_id = $user->id;
-          $invite->save();
-        }
-      } catch (\Exception $e) {
-        \Log::warning('Failed to migrate reverse share invites for user ' . $user->email . ': ' . $e->getMessage());
-        // Continue anyway - user creation and password email are more important
-      }
+      // An admin made this account, so invites sent to its address move to it.
+      \App\Services\InviteTransfer::toUser($user);
 
-      $token = PasswordFacade::createToken($user);
+      $token = PasswordTokens::createSetupToken($user);
 
       sendEmail::dispatch($user->email, accountCreatedMail::class, ['token' => $token, 'user' => $user]);
 
@@ -249,6 +277,8 @@ class UsersController extends Controller
       );
     }
 
+    User::normalizeRequestEmail($request);
+
     $validator = Validator::make($request->all(), [
       'password' => ['confirmed', Password::min(8)],
       'email' => ['email', 'unique:users,email,' . $user->id],
@@ -271,7 +301,25 @@ class UsersController extends Controller
     }
 
     try {
-      $user->update($validator->validated());
+      $validated = $validator->validated();
+
+      if (array_key_exists('name', $validated)) {
+        $user->name = $validated['name'];
+      }
+      if (array_key_exists('email', $validated)) {
+        $user->email = strtolower(trim($validated['email']));
+      }
+      if (array_key_exists('password', $validated)) {
+        $user->password = $validated['password'];
+      }
+      if (array_key_exists('admin', $validated)) {
+        $user->admin = $validated['admin'];
+      }
+      if (array_key_exists('must_change_password', $validated)) {
+        $user->must_change_password = $validated['must_change_password'];
+      }
+
+      $user->save();
 
       return response()->json([
         'status' => 'success',
@@ -330,6 +378,9 @@ class UsersController extends Controller
 
       // Clean up all the user's data (shares, files, downloads)
       $this->cleanupUserData($user);
+
+      // Remove any pending password reset tokens for this user
+      PasswordTokens::forget($user->email);
 
       $user->delete();
 
@@ -395,6 +446,8 @@ class UsersController extends Controller
       $user->password = Hash::make(Str::random(64));
       $user->must_change_password = true;
       $user->remember_token = null;
+      // Sign the user out everywhere.
+      $user->token_version = (int) $user->token_version + 1;
       $user->save();
 
       // Send password reset email
@@ -415,9 +468,50 @@ class UsersController extends Controller
   }
 
 
+  //activate an account by hand
+  public function activate($id)
+  {
+    $user = User::where('is_guest', false)->find($id);
+
+    if (!$user) {
+      return response()->json(['status' => 'error', 'message' => 'User not found'], 404);
+    }
+
+    AccountActivation::activate($user);
+
+    return response()->json([
+      'status' => 'success',
+      'message' => 'Account activated',
+      'data' => ['user' => $user->fresh()]
+    ]);
+  }
+
+  //email an inactive account's owner a new verification code
+  public function resendActivation($id)
+  {
+    $user = User::where('is_guest', false)->find($id);
+
+    if (!$user) {
+      return response()->json(['status' => 'error', 'message' => 'User not found'], 404);
+    }
+
+    if ($user->active) {
+      return response()->json(['status' => 'error', 'message' => 'Account is already active'], 400);
+    }
+
+    AccountActivation::sendCode($user);
+
+    return response()->json([
+      'status' => 'success',
+      'message' => 'Activation email sent'
+    ]);
+  }
+
   //create the first user
   public function createFirstUser(Request $request)
   {
+    User::normalizeRequestEmail($request);
+
     $validator = Validator::make($request->all(), [
       'password' => ['required', 'confirmed', Password::min(8)],
       'email' => ['required', 'email', 'unique:users,email'],
@@ -438,11 +532,24 @@ class UsersController extends Controller
       );
     }
 
+    // The NoUsers middleware checks there are no users yet, but two requests
+    // arriving together could both pass it and both make an admin. Only one
+    // request at a time gets past here, and it checks again.
+    $lock = \Illuminate\Support\Facades\Cache::lock('erugo-first-user-setup', 30);
+    if (!$lock->get()) {
+      return response()->json(['status' => 'error', 'message' => 'First user already created'], 404);
+    }
+
     try {
-      $user = User::create([
+      if (User::count() > 0) {
+        return response()->json(['status' => 'error', 'message' => 'First user already created'], 404);
+      }
+
+      $user = User::createAccount([
         'name' => $request->name,
-        'email' => $request->email,
+        'email' => strtolower(trim($request->email)),
         'password' => Hash::make($request->password),
+      ], [
         'admin' => true,
         'active' => true,
         'must_change_password' => false,
@@ -460,6 +567,8 @@ class UsersController extends Controller
         ['status' => 'error', 'message' => 'Failed to create first user'],
         500
       );
+    } finally {
+      $lock->release();
     }
   }
 }

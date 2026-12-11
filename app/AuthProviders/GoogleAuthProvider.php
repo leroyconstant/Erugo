@@ -30,7 +30,7 @@ class GoogleAuthProvider extends BaseAuthProvider
     }
 
     $socialite = app(\Laravel\Socialite\SocialiteManager::class);
-    
+
 
     $client = $socialite->buildProvider(GoogleProvider::class, [
       'client_id' => $this->client_id,
@@ -65,6 +65,81 @@ class GoogleAuthProvider extends BaseAuthProvider
       'email' => $user->email,
       'avatar' => $user->avatar,
       'verified' => $user->user['email_verified']
+    ]);
+  }
+
+  /**
+   * Get the authorization URL for the OAuth flow with explicit state and callback URL
+   * Used by the App API for native app OAuth flows
+   */
+  public function getAuthorizationUrl(string $state, string $callbackUrl): string
+  {
+    if (!$this->client_id) {
+      $this->throwMissingDataException();
+    }
+
+    $params = [
+      'client_id' => $this->client_id,
+      'redirect_uri' => $callbackUrl,
+      'response_type' => 'code',
+      'scope' => 'openid email profile',
+      'state' => $state,
+      'access_type' => 'offline',
+      'prompt' => 'consent',
+    ];
+
+    return 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query($params);
+  }
+
+  /**
+   * Exchange an authorization code for user information
+   * Used by the App API for native app OAuth flows
+   */
+  public function exchangeCodeForUser(string $code, string $callbackUrl): AuthProviderUser
+  {
+    if (!$this->client_id || !$this->client_secret) {
+      $this->throwMissingDataException();
+    }
+
+    // Exchange the code for tokens
+    $tokenResponse = \Illuminate\Support\Facades\Http::asForm()->post('https://oauth2.googleapis.com/token', [
+      'code' => $code,
+      'client_id' => $this->client_id,
+      'client_secret' => $this->client_secret,
+      'redirect_uri' => $callbackUrl,
+      'grant_type' => 'authorization_code',
+    ]);
+
+    if (!$tokenResponse->successful()) {
+      \Log::error("Google token exchange failed: " . $tokenResponse->body());
+      $this->throwAuthFailureException();
+    }
+
+    $tokenData = $tokenResponse->json();
+    $accessToken = $tokenData['access_token'] ?? null;
+
+    if (!$accessToken) {
+      \Log::error("Google token exchange returned no access token");
+      $this->throwAuthFailureException();
+    }
+
+    // Get user info using the access token
+    $userResponse = \Illuminate\Support\Facades\Http::withToken($accessToken)
+      ->get('https://www.googleapis.com/oauth2/v3/userinfo');
+
+    if (!$userResponse->successful()) {
+      \Log::error("Google user info request failed: " . $userResponse->body());
+      $this->throwAuthFailureException();
+    }
+
+    $userInfo = $userResponse->json();
+
+    return new AuthProviderUser([
+      'sub' => $userInfo['sub'],
+      'name' => $userInfo['name'],
+      'email' => $userInfo['email'],
+      'avatar' => $userInfo['picture'] ?? null,
+      'verified' => $userInfo['email_verified'] ?? false
     ]);
   }
 

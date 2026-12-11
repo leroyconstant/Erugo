@@ -1,3 +1,12 @@
+# Pass X-Forwarded-* headers on to Laravel when they come from a private
+# address, so a reverse proxy's real client IP isn't lost here. Laravel's own
+# trusted_proxies setting then decides whether to believe them.
+{
+    servers {
+        trusted_proxies static private_ranges
+    }
+}
+
 # Development Caddyfile for Laravel with Vite HMR support
 :80 {
     root * /var/www/html/public
@@ -9,13 +18,13 @@
 
     # Enable Gzip compression
     encode gzip
-    
+
     # Simplified logging
     log {
         output file /var/www/html/storage/logs/caddy.log
         format json
     }
-    
+
     # Provide security headers
     header {
         # Security headers
@@ -24,7 +33,7 @@
         X-Frame-Options "SAMEORIGIN"
         Referrer-Policy "strict-origin-when-cross-origin"
         X-XSS-Protection "1; mode=block"
-        
+
         # Remove server header
         -Server
     }
@@ -71,19 +80,39 @@
         reverse_proxy localhost:5173
     }
 
-    # Internal hooks are never reachable through the public listener.
-    handle /api/tusd-hooks {
+    # Only tusd, running in this container, may call the upload hooks. It
+    # connects over loopback. remote_ip checks the TCP peer address, not
+    # X-Forwarded-For, so a forwarded header can't fake it. The regexp also
+    # catches variants Laravel would still route, such as /index.php/api/...
+    @tusd_hooks_external {
+        path_regexp (?i)tusd-hooks
+    }
+    handle @tusd_hooks_external {
         respond 404
     }
 
+    # Proxy tusd uploads - must be handled before Laravel catches it
     handle /files/* {
-        route {
-            forward_auth 127.0.0.1:80 {
-                uri /api/uploads/authorize
-                header_up Accept application/json
-            }
-            reverse_proxy 127.0.0.1:8080
+        # CORS headers for tus uploads
+        header {
+            Access-Control-Allow-Origin *
+            Access-Control-Allow-Methods "POST, GET, OPTIONS, PATCH, DELETE, HEAD"
+            Access-Control-Allow-Headers "Authorization, Content-Type, Upload-Length, Upload-Offset, Tus-Resumable, Upload-Metadata, Upload-Defer-Length, Upload-Concat, Upload-Incomplete, Upload-Draft-Interop-Version, X-Requested-With, X-Request-ID, X-HTTP-Method-Override"
+            Access-Control-Expose-Headers "Upload-Offset, Location, Upload-Length, Tus-Version, Tus-Resumable, Tus-Max-Size, Tus-Extension, Upload-Metadata, Upload-Defer-Length, Upload-Concat, Upload-Incomplete, Upload-Draft-Interop-Version"
+            Access-Control-Max-Age "86400"
         }
+
+        # Handle preflight OPTIONS requests
+        @options method OPTIONS
+        handle @options {
+            respond 204
+        }
+
+        reverse_proxy localhost:8080 {
+            header_up X-Forwarded-Proto {header.X-Forwarded-Proto}
+            header_up X-Forwarded-Host {header.X-Forwarded-Host}
+        }
+    }
     }
 
     # Handle everything else with Laravel
@@ -92,10 +121,10 @@
         file_server {
             index index.php
         }
-        
+
         # Handle Laravel's front controller pattern
         try_files {path} {path}/ /index.php?{query}
-        
+
         # Enable PHP processing
         # Read up to 16 MB of a request body before handing the request to
         # PHP-FPM. Without this a client that stops sending halfway ties up
@@ -110,8 +139,6 @@
         }
     }
 }
-
-
 # tusd alone calls this loopback listener. No port is published by Docker.
 http://127.0.0.1:8081 {
     bind 127.0.0.1

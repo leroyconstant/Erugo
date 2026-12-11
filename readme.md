@@ -6,6 +6,97 @@ Fork de [ErugoOSS/Erugo](https://github.com/ErugoOSS/Erugo), plateforme de parta
 
 Les tableaux complets sont également disponibles dans [FORK_CHANGES.md](FORK_CHANGES.md).
 
+## Mise à jour du 11 décembre 2026 — Erugo 0.4.0
+
+<details>
+<summary>Release intégrée, nouveautés et compatibilité</summary>
+
+Intégration complète de [ErugoOSS v0.4.0](https://github.com/ErugoOSS/Erugo/releases/tag/v0.4.0), commit amont `7a10f467296725cd0df451673c2fd6aa7fcfdba6`.
+
+| Domaine | Changement intégré |
+| --- | --- |
+| Envois | Téléversements parallèles, 1 à 8 connexions (4 par défaut), segmentation des fichiers à partir de 256 Mo, reprise et nettoyage des abandons après 7 jours. |
+| Administration | Page `/settings` avec navigation latérale ; anciens liens avec fragment conservés ; actions et statuts des utilisateurs améliorés. |
+| Apparence | Thème Erugo 2027, logos SVG protégés et affichage sur écrans intermédiaires ; personnalisations existantes conservées. |
+| Comptes | Vérification des adresses, activation et invitations renforcées ; changement d’adresse soumis au mot de passe courant. |
+| Fork | Types de JWT séparés et révocation permanente conservés, accès tusd par propriétaire, hooks privés, extraction ZIP bornée, traductions françaises et version publiée dans le footer réservée aux administrateurs. |
+| Déploiement | Image `ghcr.io/leroyconstant/erugo:latest`, version `0.4.0-fork.20261211-<commit>` ; migrations exécutées au démarrage sur le volume existant. |
+
+Avant mise à niveau, sauvegarder le volume `storage`. Les modèles d’e-mails personnalisés passent dans un environnement Twig restreint : effectuer un test SMTP après déploiement. Un changement de serveur SMTP ou de serveur/tenant SSO nécessite de saisir de nouveau son secret. Les anciens liens de partage restent valides ; les nouvelles connexions peuvent être demandées après la mise à jour des contrôles de session. En HTTP sans terminaison HTTPS, définir explicitement `ERUGO_SECURE_COOKIES=false`.
+
+</details>
+
+<details>
+<summary>Correctifs de sécurité de la release 0.4.0</summary>
+
+| Avis amont | Protection intégrée |
+| --- | --- |
+| [GHSA-q253-4h8p-j829](https://github.com/ErugoOSS/Erugo/security/advisories/GHSA-q253-4h8p-j829) | Confiance SSO, révocation des jetons, quotas et invitations restreintes, secrets administrateur. |
+| [GHSA-q2h5-3mgc-5cvj](https://github.com/ErugoOSS/Erugo/security/advisories/GHSA-q2h5-3mgc-5cvj) | Environnement restreint pour les modèles Twig personnalisés. |
+| [GHSA-mm63-42rw-4x83](https://github.com/ErugoOSS/Erugo/security/advisories/GHSA-mm63-42rw-4x83) | Une adresse modifiée non vérifiée ne récupère pas les invitations ou comptes SSO. |
+| [GHSA-65wv-3r93-4v36](https://github.com/ErugoOSS/Erugo/security/advisories/GHSA-65wv-3r93-4v36) | Mot de passe courant requis pour modifier une adresse e-mail. |
+| [GHSA-6qfx-5v2h-j35j](https://github.com/ErugoOSS/Erugo/security/advisories/GHSA-6qfx-5v2h-j35j) | Limitation des tentatives de mot de passe de partage. |
+| [GHSA-jh93-hhr3-g6wx](https://github.com/ErugoOSS/Erugo/security/advisories/GHSA-jh93-hhr3-g6wx) | Suffixe aléatoire sur les nouveaux liens et limitation des recherches. |
+| [GHSA-v5g6-6267-8w74](https://github.com/ErugoOSS/Erugo/security/advisories/GHSA-v5g6-6267-8w74) | CSP restrictive pour les SVG téléversés. |
+| [GHSA-3p4c-g7p4-prfr](https://github.com/ErugoOSS/Erugo/security/advisories/GHSA-3p4c-g7p4-prfr) | Invitations transférées seulement après vérification de l’adresse. |
+| [GHSA-9j35-4h6q-qc8g](https://github.com/ErugoOSS/Erugo/security/advisories/GHSA-9j35-4h6q-qc8g) | Verrouillage concurrent du premier paramétrage administrateur. |
+
+</details>
+
+<details>
+<summary>Dépendances mises à jour et vérifications</summary>
+
+Les versions modernes du fork sont conservées et les correctifs compatibles disponibles au 11 décembre sont appliqués. Composer et npm ne signalent plus d’avis de vulnérabilité après résolution. Les tests PHP, les contrôles statiques du frontend et la compilation Vite sont exécutés ; la CI vérifie aussi le conteneur Caddy/tusd et la migration d’un volume depuis l’image précédente avant publication multiarchitecture.
+
+| Dépendance | Avant | Après |
+| --- | --- | --- |
+| `firebase/php-jwt` | `v7.2.2` | `v7.3.0` |
+| `guzzlehttp/guzzle` | `7.17.0` | `7.18.0` |
+| `guzzlehttp/psr7` | `2.13.6` | `2.13.7` |
+| `intervention/image` | `4.4.2` | `4.4.3` |
+| `laravel/framework` | `v13.44.1` | `v13.46.0` |
+| `laravel/prompts` | `v0.3.28` | `v0.3.29` |
+| `league/commonmark` | `2.10.10` | `2.10.12` |
+| `nesbot/carbon` | `3.15.1` | `3.15.2` |
+| `phpstan/phpdoc-parser` | `2.5.1` | `2.6.1` |
+| `spomky-labs/aes-key-wrap` | `Ajout` | `v7.0.1` |
+| `spomky-labs/cbor-php` | `3.4.2` | `3.5.0` |
+| `spomky-labs/pki-framework` | `1.6.3` | `1.6.4` |
+| `symfony/console` | `v8.2.0` | `v8.2.1` |
+| `symfony/css-selector` | `v8.2.0` | `v8.2.1` |
+| `symfony/error-handler` | `v8.2.0` | `v8.2.1` |
+| `symfony/event-dispatcher` | `v8.2.0` | `v8.2.1` |
+| `symfony/finder` | `v8.2.0` | `v8.2.1` |
+| `symfony/http-foundation` | `v8.2.0` | `v8.2.1` |
+| `symfony/http-kernel` | `v8.2.0` | `v8.2.1` |
+| `symfony/mailer` | `v8.2.0` | `v8.2.1` |
+| `symfony/mime` | `v8.2.0` | `v8.2.1` |
+| `symfony/polyfill-deepclone` | `v1.43.2` | `v1.44.1` |
+| `symfony/polyfill-intl-grapheme` | `v1.43.3` | `v1.44.1` |
+| `symfony/polyfill-mbstring` | `v1.43.3` | `v1.44.1` |
+| `symfony/polyfill-php86` | `v1.43.0` | `v1.44.1` |
+| `symfony/process` | `v8.2.0` | `v8.2.1` |
+| `symfony/property-access` | `v8.2.0` | `v8.2.1` |
+| `symfony/property-info` | `v8.2.0` | `v8.2.1` |
+| `symfony/routing` | `v8.2.0` | `v8.2.1` |
+| `symfony/serializer` | `v8.2.0` | `v8.2.1` |
+| `symfony/string` | `v8.2.0` | `v8.2.1` |
+| `symfony/translation` | `v8.2.0` | `v8.2.1` |
+| `symfony/type-info` | `v8.2.0` | `v8.2.1` |
+| `symfony/uid` | `v8.2.0` | `v8.2.1` |
+| `symfony/var-dumper` | `v8.2.0` | `v8.2.1` |
+| `web-auth/cose-lib` | `4.8.2` | `4.9.0` |
+| `web-auth/webauthn-lib` | `5.3.17` | `5.3.18` |
+| `webmozart/assert` | `2.5.1` | `2.6.0` |
+| `filp/whoops` | `2.19.3` | `2.19.4` |
+| `laravel/sail` | `v1.71.0` | `v1.72.0` |
+| `phpunit/php-code-coverage` | `14.5.2` | `14.6.1` |
+| `phpunit/phpunit` | `13.4.8` | `13.5.2` |
+| `sebastian/version-requirement` | `Ajout` | `1.0.0` |
+| `symfony/yaml` | `v8.2.0` | `v8.2.1` |
+
+</details>
+
 ## Mise à jour du 1er décembre 2026
 
 <details>

@@ -103,6 +103,14 @@ class SettingsSeeder extends Seeder
                 'updated_at' => now()
             ],
             [
+                'key' => 'trusted_proxies',
+                'value' => '127.0.0.1,::1',
+                'previous_value' => null,
+                'group' => 'system',
+                'created_at' => now(),
+                'updated_at' => now()
+            ],
+            [
                 'key' => 'login_message',
                 'value' => 'Login to your account to get started.',
                 'previous_value' => null,
@@ -153,6 +161,22 @@ class SettingsSeeder extends Seeder
             [
                 'key' => 'max_share_size_unit',
                 'value' => 'GB',
+                'previous_value' => null,
+                'group' => 'system.shares',
+                'created_at' => now(),
+                'updated_at' => now()
+            ],
+            [
+                'key' => 'upload_parallel_connections',
+                'value' => '4',
+                'previous_value' => null,
+                'group' => 'system.shares',
+                'created_at' => now(),
+                'updated_at' => now()
+            ],
+            [
+                'key' => 'allow_file_replacement',
+                'value' => '1',
                 'previous_value' => null,
                 'group' => 'system.shares',
                 'created_at' => now(),
@@ -440,6 +464,60 @@ class SettingsSeeder extends Seeder
             [
                 'key' => 'email_subject_emailVerificationMail.twig',
                 'value' => 'Verify your email address',
+                'previous_value' => null,
+                'group' => 'system.emails.subjects',
+                'created_at' => now(),
+                'updated_at' => now()
+            ],
+
+            // Pro app licence
+            [
+                'key' => 'licence',
+                'value' => '',
+                'previous_value' => null,
+                'group' => 'system.licence',
+                'created_at' => now(),
+                'updated_at' => now()
+            ],
+
+            // Liveshare settings
+            [
+                'key' => 'liveshares_enabled',
+                'value' => 'true',
+                'previous_value' => null,
+                'group' => 'system.liveshares',
+                'created_at' => now(),
+                'updated_at' => now()
+            ],
+            [
+                'key' => 'liveshares_max_size',
+                'value' => '5',
+                'previous_value' => null,
+                'group' => 'system.liveshares',
+                'created_at' => now(),
+                'updated_at' => now()
+            ],
+            [
+                'key' => 'liveshares_max_size_unit',
+                'value' => 'GB',
+                'previous_value' => null,
+                'group' => 'system.liveshares',
+                'created_at' => now(),
+                'updated_at' => now()
+            ],
+            [
+                'key' => 'liveshares_max_files_per_user',
+                'value' => '100',
+                'previous_value' => null,
+                'group' => 'system.liveshares',
+                'created_at' => now(),
+                'updated_at' => now()
+            ],
+
+            // Liveshare invite email subject
+            [
+                'key' => 'email_subject_liveshareInviteMail.twig',
+                'value' => 'You have been invited to a liveshare',
                 'previous_value' => null,
                 'group' => 'system.emails.subjects',
                 'created_at' => now(),

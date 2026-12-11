@@ -22,15 +22,15 @@ class BackupsController extends Controller
     public function index()
     {
         $backupPath = $this->getBackupPath();
-        
+
         // Ensure the backups directory exists
         if (!file_exists($backupPath)) {
-            mkdir($backupPath, 0777, true);
+            mkdir($backupPath, 0750, true);
         }
-        
+
         $backups = [];
         $files = glob($backupPath . '*.sqlite');
-        
+
         foreach ($files as $file) {
             $filename = basename($file);
             $backups[] = [
@@ -41,17 +41,16 @@ class BackupsController extends Controller
                 'created_at_timestamp' => filemtime($file),
             ];
         }
-        
+
         // Sort by creation time, newest first
         usort($backups, function ($a, $b) {
             return $b['created_at_timestamp'] - $a['created_at_timestamp'];
         });
-        
+
         return response()->json([
             'status' => 'success',
             'data' => [
                 'backups' => $backups,
-                'backup_path' => $backupPath,
             ]
         ]);
     }
@@ -73,7 +72,7 @@ class BackupsController extends Controller
 
         // Check the backups directory exists
         if (!file_exists($backupPath)) {
-            mkdir($backupPath, 0777, true);
+            mkdir($backupPath, 0750, true);
         }
 
         $backupName = 'database_backup_' . now()->format('Y-m-d_H-i-s') . '.sqlite';
@@ -82,7 +81,7 @@ class BackupsController extends Controller
         try {
             DB::connection('sqlite')->statement("VACUUM INTO ?", [$backupFile]);
             Log::info('On-demand database backup created: ' . $backupName);
-            
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Backup created successfully',
@@ -100,7 +99,7 @@ class BackupsController extends Controller
             Log::error('On-demand database backup failed: ' . $e->getMessage());
             return response()->json([
                 'status' => 'error',
-                'message' => 'Failed to create backup: ' . $e->getMessage()
+                'message' => 'Failed to create backup'
             ], 500);
         }
     }
@@ -112,7 +111,7 @@ class BackupsController extends Controller
     {
         // Sanitize filename to prevent directory traversal
         $filename = basename($filename);
-        
+
         // Validate filename format
         if (!preg_match('/^database_backup_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.sqlite$/', $filename)) {
             return response()->json([
@@ -120,19 +119,19 @@ class BackupsController extends Controller
                 'message' => 'Invalid backup filename'
             ], 400);
         }
-        
+
         $backupPath = $this->getBackupPath();
         $filePath = $backupPath . $filename;
-        
+
         if (!file_exists($filePath)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Backup file not found'
             ], 404);
         }
-        
+
         Log::info('Backup downloaded: ' . $filename);
-        
+
         return response()->download($filePath, $filename, [
             'Content-Type' => 'application/x-sqlite3',
         ]);
@@ -145,7 +144,7 @@ class BackupsController extends Controller
     {
         // Sanitize filename to prevent directory traversal
         $filename = basename($filename);
-        
+
         // Validate filename format
         if (!preg_match('/^database_backup_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.sqlite$/', $filename)) {
             return response()->json([
@@ -153,21 +152,21 @@ class BackupsController extends Controller
                 'message' => 'Invalid backup filename'
             ], 400);
         }
-        
+
         $backupPath = $this->getBackupPath();
         $filePath = $backupPath . $filename;
-        
+
         if (!file_exists($filePath)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Backup file not found'
             ], 404);
         }
-        
+
         try {
             unlink($filePath);
             Log::info('Backup deleted: ' . $filename);
-            
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Backup deleted successfully'
@@ -189,15 +188,15 @@ class BackupsController extends Controller
         if ($bytes <= 0) {
             return '0 B';
         }
-        
+
         $units = ['B', 'KB', 'MB', 'GB', 'TB'];
         $base = log($bytes, 1024);
         $index = floor($base);
-        
+
         if ($index >= count($units)) {
             $index = count($units) - 1;
         }
-        
+
         return round(pow(1024, $base - $index), $precision) . ' ' . $units[$index];
     }
 }

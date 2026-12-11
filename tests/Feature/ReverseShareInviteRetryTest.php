@@ -32,18 +32,17 @@ class ReverseShareInviteRetryTest extends TestCase
 
     private function makeUser(string $email): User
     {
-        return User::create([
+        return User::createAccount([
             'name' => 'Test User',
             'email' => $email,
             'password' => 'password',
-        ]);
+        ], ['active' => true]);
     }
 
     /** Send an invite to a new address and return the token from its email. */
     private function inviteGuest(User $sender, string $path = '/api/reverse-shares/invite'): string
     {
-        $token = app(\App\Services\TokenService::class)->issue($sender);
-        $this->withToken($token)->postJson($path, [
+        $this->actingAs($sender, 'api')->postJson($path, [
             'recipient_name' => 'Guest',
             'recipient_email' => 'guest@example.com',
         ])->assertSuccessful();
@@ -76,6 +75,14 @@ class ReverseShareInviteRetryTest extends TestCase
         $this->assertEqualsWithDelta($invite->expires_at->timestamp, $this->jwtExpiry($token), 120);
     }
 
+    public function test_app_api_emailed_token_lasts_as_long_as_the_invite(): void
+    {
+        $token = $this->inviteGuest($this->makeUser('sender@example.com'), '/api/app/v1/reverse-shares/invite');
+
+        $invite = ReverseShareInvite::first();
+        $this->assertEqualsWithDelta($invite->expires_at->timestamp, $this->jwtExpiry($token), 120);
+    }
+
     public function test_issuing_an_invite_token_leaves_the_normal_token_lifetime_alone(): void
     {
         $this->inviteGuest($this->makeUser('sender@example.com'));
@@ -87,9 +94,9 @@ class ReverseShareInviteRetryTest extends TestCase
     {
         $token = $this->inviteGuest($this->makeUser('sender@example.com'));
 
-        $this->withHeaders(['Authorization' => ''])->getJson('/api/reverse-shares/accept?' . http_build_query(['token' => $token]))->assertOk();
+        $this->postJson('/api/reverse-shares/accept', ['token' => $token])->assertOk();
         $this->app['auth']->forgetGuards();
-        $this->withHeaders(['Authorization' => ''])->getJson('/api/reverse-shares/accept?' . http_build_query(['token' => $token]))->assertOk();
+        $this->postJson('/api/reverse-shares/accept', ['token' => $token])->assertOk();
 
         $this->assertNull(ReverseShareInvite::first()->used_at);
     }
@@ -116,7 +123,7 @@ class ReverseShareInviteRetryTest extends TestCase
         $share->invite_id = $invite->id;
         $share->save();
 
-        $this->withHeaders(['Authorization' => ''])->getJson('/api/reverse-shares/accept?' . http_build_query(['token' => $token]))
+        $this->postJson('/api/reverse-shares/accept', ['token' => $token])
             ->assertStatus(404)
             ->assertJsonPath('message', 'Invite already used');
     }
@@ -140,16 +147,16 @@ class ReverseShareInviteRetryTest extends TestCase
         $sender = $this->makeUser('sender@example.com');
         $recipient = $this->makeUser('recipient@example.com');
 
-        $this->withToken(app(\App\Services\TokenService::class)->issue($sender))->postJson('/api/reverse-shares/invite', [
+        $this->actingAs($sender, 'api')->postJson('/api/reverse-shares/invite', [
             'recipient_name' => 'Recipient',
             'recipient_email' => 'recipient@example.com',
         ])->assertOk();
         $invite = ReverseShareInvite::first();
 
-        $this->withToken(app(\App\Services\TokenService::class)->issue($recipient))
+        $this->actingAs($recipient, 'api')
             ->postJson('/api/reverse-shares/accept-by-id', ['invite_id' => $invite->id])
             ->assertOk();
-        $this->withToken(app(\App\Services\TokenService::class)->issue($recipient))
+        $this->actingAs($recipient, 'api')
             ->postJson('/api/reverse-shares/accept-by-id', ['invite_id' => $invite->id])
             ->assertOk();
 
@@ -158,7 +165,7 @@ class ReverseShareInviteRetryTest extends TestCase
 
         $invite->markAsCompleted();
 
-        $this->withToken(app(\App\Services\TokenService::class)->issue($recipient))
+        $this->actingAs($recipient, 'api')
             ->postJson('/api/reverse-shares/accept-by-id', ['invite_id' => $invite->id])
             ->assertStatus(400)
             ->assertJsonPath('message', 'Invite already used');

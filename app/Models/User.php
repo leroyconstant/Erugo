@@ -5,19 +5,20 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Http\Request;
 use Illuminate\Notifications\Notifiable;
 use PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject;
 
 
 class User extends Authenticatable implements JWTSubject
 {
-    protected $attributes = ['active' => true, 'admin' => false, 'must_change_password' => false, 'is_guest' => false];
-
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
 
     /**
-     * The attributes that are mass assignable.
+     * Only identity fields are mass assignable. Privileged account flags
+     * (admin, active, guest, etc.) must be set via createAccount() or
+     * direct property assignment — never from request::all()/fill().
      *
      * @var list<string>
      */
@@ -25,13 +26,87 @@ class User extends Authenticatable implements JWTSubject
         'name',
         'email',
         'password',
+    ];
+
+    /**
+     * Privileged columns that may be set through createAccount()'s $flags.
+     *
+     * @var list<string>
+     */
+    private const ACCOUNT_FLAGS = [
         'admin',
         'active',
         'must_change_password',
         'is_guest',
+        'is_restricted',
         'email_verification_code',
         'email_verification_code_expires_at',
     ];
+
+    /**
+     * Create a user with mass-assignable identity fields, then apply privileged
+     * flags via direct assignment so they cannot ride in on request input.
+     *
+     * @param  array{name: string, email: string, password: string}  $identity
+     * @param  array<string, mixed>  $flags
+     */
+    public static function createAccount(array $identity, array $flags = []): self
+    {
+        foreach (array_keys($flags) as $key) {
+            if (!in_array($key, self::ACCOUNT_FLAGS, true)) {
+                throw new \InvalidArgumentException("Unsupported account flag: {$key}");
+            }
+        }
+
+        $user = new static();
+        $user->fill([
+            'name' => $identity['name'],
+            'email' => self::normalizeEmail($identity['email']),
+            'password' => $identity['password'],
+        ]);
+
+        // Single insert, so a row never briefly exists with the column defaults
+        // for flags the caller is overriding (notably active, which defaults true).
+        foreach ($flags as $key => $value) {
+            $user->{$key} = $value;
+        }
+
+        $user->save();
+
+        return $user->refresh();
+    }
+
+    /**
+     * Emails are stored lowercased and trimmed (issue #244). Mail servers
+     * treat addresses case-insensitively in practice, and a user who signed
+     * up as Bob@Example.com should be able to log in as bob@example.com.
+     */
+    public static function normalizeEmail(?string $email): ?string
+    {
+        return $email === null ? null : strtolower(trim($email));
+    }
+
+    /**
+     * Normalise an email field on the request before validation, so unique
+     * rules and lookups compare like with like. Leaves a missing or non-string
+     * field alone so optional-field validation still works.
+     */
+    public static function normalizeRequestEmail(Request $request, string $field = 'email'): void
+    {
+        $value = $request->input($field);
+        if (is_string($value)) {
+            $request->merge([$field => self::normalizeEmail($value)]);
+        }
+    }
+
+    /**
+     * Every write through the model is normalised too, as a backstop for any
+     * path that forgets to normalise first.
+     */
+    public function setEmailAttribute($value): void
+    {
+        $this->attributes['email'] = is_string($value) ? self::normalizeEmail($value) : $value;
+    }
 
     /**
      * The attributes that should be hidden for serialization.
@@ -43,6 +118,7 @@ class User extends Authenticatable implements JWTSubject
         'remember_token',
         'email_verification_code',
         'email_verification_code_expires_at',
+        'token_version',
     ];
 
     /**
@@ -56,10 +132,13 @@ class User extends Authenticatable implements JWTSubject
             'email_verified_at' => 'datetime',
             'email_verification_code_expires_at' => 'datetime',
             'password' => 'hashed',
+            'token_version' => 'integer',
+            'email_unconfirmed' => 'boolean',
             'active' => 'boolean',
             'admin' => 'boolean',
             'must_change_password' => 'boolean',
             'is_guest' => 'boolean',
+            'is_restricted' => 'boolean',
         ];
     }
 
@@ -89,13 +168,33 @@ class User extends Authenticatable implements JWTSubject
     public function getJWTCustomClaims()
     {
         return [
-            'sv' => $this->sessionVersion(),
-            'kind' => 'access',
             'admin' => $this->admin,
             'active' => $this->active,
             'must_change_password' => $this->must_change_password,
-            'guest' => $this->is_guest == 1 ? true : false
+            'guest' => $this->is_guest == 1 ? true : false,
+            'restricted' => $this->is_restricted ? true : false,
+            // Checked by App\Auth\JwtGuard against the current value.
+            'tv' => (int) ($this->token_version ?? 0),
+            'sv' => $this->sessionVersion(),
+            'typ' => 'access',
         ];
+    }
+
+    /**
+     * Sign out every session: tokens issued before this call stop working.
+     */
+    public function revokeTokens(): void
+    {
+        $this->token_version = (int) ($this->token_version ?? 0) + 1;
+        $this->save();
+    }
+
+    /**
+     * Check if this user is a restricted user (can only participate in liveshares).
+     */
+    public function isRestricted(): bool
+    {
+        return (bool) $this->is_restricted;
     }
 
     public function invite()
@@ -124,7 +223,7 @@ class User extends Authenticatable implements JWTSubject
     public function authProviders()
     {
         return $this->belongsToMany(AuthProvider::class, 'user_auth_provider')
-            ->withPivot(['provider_user_id', 'provider_email', 'access_token', 
+            ->withPivot(['provider_user_id', 'provider_email', 'access_token',
                          'refresh_token', 'token_expires_at', 'provider_data'])
             ->withTimestamps();
     }

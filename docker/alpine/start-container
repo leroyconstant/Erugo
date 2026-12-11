@@ -32,26 +32,11 @@ export ASSET_URL=/
 export ERUGO_TUSD_HOOK_SECRET="${ERUGO_TUSD_HOOK_SECRET:-$(php -r 'echo bin2hex(random_bytes(32));')}"
 
 
-# Increment patch version to account for Komodo's pre-increment tagging
-# Handles formats like: 0.0.18, v1.2.3, RC 0.0.18
-if [ -n "$APP_VERSION" ] && [ "$APP_VERSION" != "unknown" ]; then
-    # Extract the version number part (last occurrence of X.Y.Z pattern)
-    VERSION_NUM=$(echo "$APP_VERSION" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | tail -1)
-    
-    if [ -n "$VERSION_NUM" ]; then
-        # Split into major.minor.patch
-        MAJOR=$(echo "$VERSION_NUM" | cut -d. -f1)
-        MINOR=$(echo "$VERSION_NUM" | cut -d. -f2)
-        PATCH=$(echo "$VERSION_NUM" | cut -d. -f3)
-        
-        # Increment patch
-        NEW_PATCH=$((PATCH + 1))
-        NEW_VERSION_NUM="${MAJOR}.${MINOR}.${NEW_PATCH}"
-        
-        # Replace the old version number with the new one in the full string
-        export APP_VERSION=$(echo "$APP_VERSION" | sed "s/${VERSION_NUM}/${NEW_VERSION_NUM}/")
-        echo "Version: $APP_VERSION"
-    fi
+# Use the published build version without changing its patch number.
+export APP_VERSION="${APP_VERSION:-unknown}"
+echo "Version: $APP_VERSION"
+if [ -z "$CORS_ORIGIN" ] && [ -f /var/www/html/storage/cors.origin ]; then
+    export CORS_ORIGIN=$(cat /var/www/html/storage/cors.origin)
 fi
 
 # A plain docker run has no bind mount to create this directory.
@@ -70,21 +55,30 @@ else
     mkdir -p /var/www/html/storage/app/backgrounds/cache/thumbs
     mkdir -p /var/www/html/storage/app/public/images
     
-    # Copy default logo files if they don't exist (for upgrades)
-    if [ ! -f /var/www/html/storage/app/public/images/_default-logo.png ]; then
-        cp /var/www/html/storage_skell/app/public/images/_default-logo.png /var/www/html/storage/app/public/images/
-    fi
-    if [ ! -f /var/www/html/storage/app/public/images/logo.png ]; then
-        cp /var/www/html/storage_skell/app/public/images/logo.png /var/www/html/storage/app/public/images/
-    fi
-    
-    # Copy default background files if they don't exist (for upgrades)
-    if [ ! -f /var/www/html/storage/app/public/images/_default-background.jpg ]; then
-        cp /var/www/html/storage_skell/app/public/images/_default-background.jpg /var/www/html/storage/app/public/images/
-    fi
-    if [ ! -f /var/www/html/storage/app/public/images/default-background.jpg ]; then
-        cp /var/www/html/storage_skell/app/public/images/default-background.jpg /var/www/html/storage/app/public/images/
-    fi
+    # Copy the stock logo and background files. A missing file is copied in.
+    # A file that still matches an earlier stock version was never replaced
+    # by an admin, so it's updated to the current one. Anything else is left.
+    # sha256 of every earlier stock version of these files:
+    OLD_STOCK_IMAGES="
+        768ff36a5c585ee6a643ccd039c82cb126ab040ed11207d2053b50b4f8bef3ee
+        a5eea5790f02edd55aaf9989afdea350d31096f48fa7607ababfb98827c0e5ee
+        b557c239647b3f0ec79f33b9567f7b3f5c47b7203785fc836b97feb209f002b9
+    "
+    for asset in _default-logo.png logo.png _default-background.jpg default-background.jpg; do
+        src="/var/www/html/storage_skell/app/public/images/$asset"
+        dest="/var/www/html/storage/app/public/images/$asset"
+        if [ ! -f "$dest" ]; then
+            cp "$src" "$dest"
+        elif ! cmp -s "$src" "$dest"; then
+            sum=$(sha256sum "$dest" | cut -d' ' -f1)
+            case "$OLD_STOCK_IMAGES" in
+                *"$sum"*)
+                    echo "Updating stock $asset"
+                    cp "$src" "$dest"
+                    ;;
+            esac
+        fi
+    done
 fi
 
 # Empty directories may not be present in a Docker build context.

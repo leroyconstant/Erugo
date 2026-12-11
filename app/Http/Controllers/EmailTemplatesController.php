@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Validator;
 use App\Utils\FileHelper;
+use App\Support\Liveshares;
 
 class EmailTemplatesController extends Controller
 {
@@ -21,14 +22,18 @@ class EmailTemplatesController extends Controller
       if ($templateName === 'layout') {
         continue;
       }
+      //hide the live share invite while live shares are switched off
+      if ($templateName === 'liveshareInviteMail' && !Liveshares::available()) {
+        continue;
+      }
       // Strip version suffix (e.g., V2, V3) from display name
       $displayName = preg_replace('/V\d+$/', '', $templateName);
-      
+
       // Get required variables from the original template (not customized)
       $originalContent = file_get_contents($template_file);
       $originalBlocks = $this->extractVariables($originalContent);
       $requiredVariables = array_merge(['subject'], array_keys($originalBlocks));
-      
+
       $templates[] = [
         'name' => $displayName,
         'id' => $templateName,
@@ -104,7 +109,7 @@ class EmailTemplatesController extends Controller
           'data' => []
         ], 400);
       }
-      
+
       // Build dynamic validation rules based on original template
       $originalPath = resource_path('views/emails/' . $templateId . '.twig');
       if (!file_exists($originalPath)) {
@@ -158,7 +163,7 @@ class EmailTemplatesController extends Controller
     // Template ID should already be validated by update() method
     // but add basename() as defense-in-depth
     $safeId = basename($template['id']);
-    
+
     $template_file_path = storage_path('templates/emails/' . $safeId . '.twig');
     Setting::updateOrCreate(
       ['key' => 'email_subject_' . $safeId . '.twig'],

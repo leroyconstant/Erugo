@@ -43,11 +43,11 @@ class PasswordShareAccessTest extends TestCase
 
     private function makeShare(?string $password): Share
     {
-        $owner = User::create([
+        $owner = User::createAccount([
             'name' => 'Alice Sender',
             'email' => 'alice' . uniqid() . '@example.com',
             'password' => 'password',
-        ]);
+        ], ['active' => true]);
 
         $path = 'test/' . $owner->id . '/' . uniqid();
         $this->sharePath = storage_path('app/shares/' . $path);

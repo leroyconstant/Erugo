@@ -58,6 +58,7 @@ class ReverseShareInvite extends Model
     $this->completed_at = now();
     $this->save();
   }
+
   /**
    * True once a share has been uploaded against this invite. Opening the
    * invite link doesn't count, so a guest whose upload failed can try again.

@@ -47,6 +47,15 @@ const props = defineProps({
   completedFiles: {
     type: Array,
     default: () => []
+  },
+  // Path of each file uploading right now, mapped to its percentage
+  activeUploads: {
+    type: Object,
+    default: () => ({})
+  },
+  disabled: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -56,13 +65,18 @@ const getFileStatus = (file) => {
   if (props.completedFiles.includes(filePath)) {
     return 'completed'
   }
-  if (props.currentUploadingFile === filePath) {
+  if (filePath in props.activeUploads || props.currentUploadingFile === filePath) {
     return 'uploading'
   }
   if (props.isUploading) {
     return 'waiting'
   }
   return 'idle'
+}
+
+const getFileProgress = (file) => {
+  const filePath = file.fullPath || file.name
+  return props.activeUploads[filePath] ?? props.currentFileProgress
 }
 
 const openDirectories = ref([])
@@ -128,15 +142,16 @@ function getDirectories(structure) {
     <div v-if="structure.files && structure.files.length" class="root-files">
       <div 
         class="upload-basket-item" 
-        :class="{ 
-          'clickable': readOnly && shareCode,
+        :class="{
+          'clickable': readOnly && shareCode && !disabled,
+          'pending': disabled,
           'is-uploading': getFileStatus(file) === 'uploading',
           'is-completed': getFileStatus(file) === 'completed',
           'is-waiting': getFileStatus(file) === 'waiting'
         }"
-        v-for="file in structure.files" 
+        v-for="file in structure.files"
         :key="file.fullPath || file.name"
-        @click="readOnly && shareCode ? downloadFile(file) : null"
+        @click="readOnly && shareCode && !disabled ? downloadFile(file) : null"
       >
         <div class="name">
           {{ niceFileName(file.name) }}
@@ -156,7 +171,7 @@ function getDirectories(structure) {
           </template>
           <template v-else-if="getFileStatus(file) === 'uploading'">
             <Loader class="status-icon uploading spin" />
-            <span class="progress-text">{{ Math.round(currentFileProgress) }}%</span>
+            <span class="progress-text">{{ Math.round(getFileProgress(file)) }}%</span>
           </template>
           <template v-else-if="getFileStatus(file) === 'completed'">
             <Check class="status-icon completed" />
@@ -182,15 +197,16 @@ function getDirectories(structure) {
         <div class="directory-files" v-if="dirContent.files && dirContent.files.length">
           <div 
             class="upload-basket-item" 
-            :class="{ 
-              'clickable': readOnly && shareCode,
+            :class="{
+              'clickable': readOnly && shareCode && !disabled,
+              'pending': disabled,
               'is-uploading': getFileStatus(file) === 'uploading',
               'is-completed': getFileStatus(file) === 'completed',
               'is-waiting': getFileStatus(file) === 'waiting'
             }"
-            v-for="file in dirContent.files" 
+            v-for="file in dirContent.files"
             :key="file.fullPath || file.name"
-            @click="readOnly && shareCode ? downloadFile(file, dirName) : null"
+            @click="readOnly && shareCode && !disabled ? downloadFile(file, dirName) : null"
           >
             <div class="name">
               <div class="icon">
@@ -213,7 +229,7 @@ function getDirectories(structure) {
               </template>
               <template v-else-if="getFileStatus(file) === 'uploading'">
                 <Loader class="status-icon uploading spin" />
-                <span class="progress-text">{{ Math.round(currentFileProgress) }}%</span>
+                <span class="progress-text">{{ Math.round(getFileProgress(file)) }}%</span>
               </template>
               <template v-else-if="getFileStatus(file) === 'completed'">
                 <Check class="status-icon completed" />
@@ -241,6 +257,8 @@ function getDirectories(structure) {
           :current-uploading-file="currentUploadingFile"
           :current-file-progress="currentFileProgress"
           :completed-files="completedFiles"
+          :active-uploads="activeUploads"
+          :disabled="disabled"
         />
       </div>
     </template>
@@ -273,7 +291,7 @@ function getDirectories(structure) {
   transition: background-color 0.15s ease;
   
   &:hover {
-    background-color: var(--panel-section-background-color-alt, rgba(255, 255, 255, 0.05));
+    background: var(--panel-section-background-color-alt);
   }
 }
 
@@ -295,11 +313,11 @@ function getDirectories(structure) {
     }
     
     &.uploading {
-      color: var(--accent-color, #3b82f6);
+      color: var(--link-color);
     }
     
     &.completed {
-      color: var(--success-color, #22c55e);
+      color: var(--color-success);
     }
     
     &.spin {
@@ -311,7 +329,7 @@ function getDirectories(structure) {
     min-width: 40px;
     text-align: right;
     font-variant-numeric: tabular-nums;
-    color: var(--accent-color, #3b82f6);
+    color: var(--link-color);
   }
 }
 
@@ -328,13 +346,22 @@ function getDirectories(structure) {
   &.is-uploading {
     background-color: rgba(59, 130, 246, 0.1);
   }
-  
+
   &.is-completed {
     opacity: 0.7;
   }
-  
+
   &.is-waiting {
     opacity: 0.6;
+  }
+}
+
+.upload-basket-item.pending {
+  opacity: 0.45;
+  cursor: not-allowed;
+
+  &:hover {
+    background-color: transparent;
   }
 }
 </style>

@@ -25,6 +25,11 @@ class UserFactory extends Factory
     {
         return [
             'name' => fake()->name(),
+            'active' => true,
+            'admin' => false,
+            'must_change_password' => false,
+            'is_guest' => false,
+            'is_restricted' => false,
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),

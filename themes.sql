@@ -1,9 +1,8 @@
 -- -------------------------------------------------------------
--- v:1.0.1
+-- v:1.0.2
 -- -------------------------------------------------------------
 INSERT
   OR IGNORE INTO "themes" (
-    "id",
     "name",
     "theme",
     "active",
@@ -14,7 +13,209 @@ INSERT
   )
 VALUES
   (
-    '34',
+    'Erugo 2027',
+    '{
+  "links": {
+    "default": "#85418E",
+    "hover": "#693577",
+    "active": "#512860",
+    "disabled": "#9B8B9F"
+  },
+  "buttons": {
+    "primary": {
+      "default": {
+        "background": "linear-gradient(135deg, #5B4B9E 0%, #AB428C 100%)",
+        "text": "#FFFFFF"
+      },
+      "hover": {
+        "background": "linear-gradient(135deg, #4F408D 0%, #963778 100%)",
+        "text": "#FFFFFF"
+      },
+      "active": {
+        "background": "linear-gradient(135deg, #433576 0%, #812C68 100%)",
+        "text": "#FFFFFF"
+      },
+      "disabled": {
+        "background": "linear-gradient(135deg, #C8B8D1 0%, #DBC1D5 100%)",
+        "text": "#59435E"
+      }
+    },
+    "secondary": {
+      "default": {
+        "background": "#EDE6F2",
+        "text": "#554064"
+      },
+      "hover": {
+        "background": "#E4D8ED",
+        "text": "#554064"
+      },
+      "active": {
+        "background": "#DACAE6",
+        "text": "#554064"
+      },
+      "disabled": {
+        "background": "#EEE8F1",
+        "text": "#8B7894"
+      }
+    }
+  },
+  "uploader": {
+    "background": "rgba(245, 240, 249, 0.94)",
+    "text": "#3E354C",
+    "header": {
+      "background": "rgba(253, 250, 255, 0.96)",
+      "text": "#3E354C"
+    },
+    "item": {
+      "background": "#FDFCFF",
+      "text": "#3E354C"
+    }
+  },
+  "panel": {
+    "background": "#F5F1F8",
+    "text": "#3E354C",
+    "item": {
+      "background": "#EEE7F3",
+      "text": "#3E354C",
+      "hover": {
+        "background": "#E5D9ED",
+        "text": "#3E354C"
+      },
+      "action": {
+        "hover": {
+          "backgroundFrom": "rgba(229,217,237,0.42)",
+          "backgroundTo": "rgba(229,217,237,0.95)"
+        }
+      }
+    },
+    "header": {
+      "background": "#594583",
+      "text": "#FFFFFF"
+    },
+    "textAlt": "#776783",
+    "subheader": {
+      "background": "#EBE3F1",
+      "text": "#3E354C"
+    },
+    "nav": {
+      "item": {
+        "background": "#F1EBF6",
+        "text": "#3E354C",
+        "hover": {
+          "background": "#E8DAEF",
+          "text": "#5A356C"
+        }
+      }
+    },
+    "section": {
+      "background": "#FDFCFF",
+      "text": "#3E354C",
+      "alt": {
+        "background": "#F0E9F5",
+        "text": "#3E354C"
+      }
+    }
+  },
+  "tabs": {
+    "bar": {
+      "background": "#EBE3F1"
+    },
+    "tab": {
+      "background": "#EBE3F1",
+      "text": "#3E354C",
+      "hover": {
+        "background": "#695095",
+        "text": "#FFFFFF"
+      },
+      "active": {
+        "background": "#695095",
+        "text": "#FFFFFF"
+      }
+    }
+  },
+  "table": {
+    "background": "#F1EBF6",
+    "text": "#3E354C",
+    "header": {
+      "background": "#E7DDED",
+      "text": "#51405F"
+    },
+    "row": {
+      "background": "#FDFCFF",
+      "text": "#3E354C",
+      "alt": {
+        "background": "#F5EFF9",
+        "text": "#3E354C"
+      }
+    }
+  },
+  "input": {
+    "background": "#FDFCFF",
+    "text": "#3E354C",
+    "border": {
+      "default": "#D1C2DC",
+      "hover": "#A987B7",
+      "focus": "#85418E"
+    },
+    "placeholder": "#7C6B89"
+  },
+  "checkbox": {
+    "background": "#FDFCFF",
+    "checked": {
+      "background": "#85418E",
+      "check": "#FFFFFF"
+    }
+  },
+  "label": {
+    "text": "#3E354C"
+  },
+  "progressBar": {
+    "background": "#E7DDED",
+    "fill": "linear-gradient(90deg, #5B4B9E 0%, #B64A98 100%)",
+    "text": "#3E354C"
+  },
+  "overlay": {
+    "background": "rgba(241,234,247,0.82)"
+  },
+  "scrollbars": {
+    "track": "#EBE3F1",
+    "thumb": "#B79BC5",
+    "thumbHover": "#8B64A0",
+    "width": "6px",
+    "borderRadius": "3px"
+  },
+  "status": {
+    "success": "#21815F",
+    "warning": "#A66B15",
+    "danger": "#C04448"
+  },
+  "dimensions": {
+    "button": {
+      "height": "50px",
+      "width": "100%",
+      "iconOnlyWidth": "50px",
+      "borderRadius": "12px"
+    },
+    "panel": {
+      "borderRadius": "18px"
+    },
+    "tabs": {
+      "borderRadius": "8px 8px 0 0"
+    },
+    "settings": {
+      "width": "100vw",
+      "height": "100vh"
+    }
+  }
+}
+',
+    '0',
+    '2026-12-03 00:00:00',
+    '2026-12-03 00:00:00',
+    'Light',
+    '1'
+  ),
+  (
     'Erugo 2026',
     '{
   "links": {
@@ -218,7 +419,6 @@ VALUES
     '1'
   ),
   (
-    '10',
     'Erugo',
     '{
   "links": {
@@ -417,7 +617,6 @@ VALUES
     '1'
   ),
   (
-    '12',
     'Heather',
     '{
   "links": {
@@ -616,7 +815,6 @@ VALUES
     '1'
   ),
   (
-    '14',
     'Sakura',
     '{
   "links": {
@@ -815,7 +1013,6 @@ VALUES
     '1'
   ),
   (
-    '15',
     'Aqua',
     '{
   "links": {
@@ -1014,7 +1211,6 @@ VALUES
     '1'
   ),
   (
-    '17',
     'Colbolt',
     '{
   "links": {
@@ -1213,7 +1409,6 @@ VALUES
     '1'
   ),
   (
-    '18',
     'Dracula',
     '{
   "links": {
@@ -1412,7 +1607,6 @@ VALUES
     '1'
   ),
   (
-    '19',
     'Github Light',
     '{
   "links": {
@@ -1611,7 +1805,6 @@ VALUES
     '1'
   ),
   (
-    '20',
     'Tropical Sunset',
     '{
   "links": {
@@ -1802,7 +1995,6 @@ VALUES
     '1'
   ),
   (
-    '21',
     'Parma Violet',
     '{
   "links": {
@@ -2001,7 +2193,6 @@ VALUES
     '1'
   ),
   (
-    '22',
     'CyberNeon Flux',
     '{
   "links": {
@@ -2294,7 +2485,6 @@ VALUES
     '1'
   ),
   (
-    '23',
     'Amethyst',
     '{
   "links": {
@@ -2522,7 +2712,6 @@ VALUES
     '1'
   ),
   (
-    '32',
     'Galaxy',
     '{
   "links": {
@@ -2721,7 +2910,6 @@ VALUES
     '1'
   ),
   (
-    '33',
     'Cave Dweller',
     '{
   "links": {
@@ -2918,7 +3106,7 @@ VALUES
     '2025-02-28 21:16:29',
     'Dark',
     '1'
-  ) ON CONFLICT(id) DO
+  ) ON CONFLICT(name) DO
 UPDATE
 SET
   theme = excluded.theme,

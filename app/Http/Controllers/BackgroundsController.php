@@ -64,7 +64,10 @@ class BackgroundsController extends Controller
     public function upload(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'background_image' => 'required|file|mimes:jpg,jpeg,png,gif,webp,mp4,webm',
+            // mimes checks the type worked out from the file's contents. extensions
+            // checks the name it is saved under, since Caddy serves the file with
+            // a Content-Type taken from that name.
+            'background_image' => 'required|file|mimes:jpg,jpeg,png,gif,webp,mp4,webm|extensions:jpg,jpeg,png,gif,webp,mp4,webm',
         ]);
 
         if ($validator->fails()) {
@@ -79,6 +82,21 @@ class BackgroundsController extends Controller
 
         try {
             $file = $request->file('background_image');
+
+            // Content-based MIME verification (finfo reads file magic bytes)
+            $finfo    = new \finfo(FILEINFO_MIME_TYPE);
+            $realMime = $finfo->file($file->getRealPath());
+            $allowedMimes = [
+                'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+                'video/mp4', 'video/webm',
+            ];
+            if (!in_array($realMime, $allowedMimes, true)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Background file upload failed: unsupported file type',
+                ], 422);
+            }
+
             $fileName = $file->getClientOriginalName();
             $safeFilename = FileHelper::sanitizeFilename($fileName);
             $file->storeAs('', $safeFilename, 'backgrounds');
@@ -107,10 +125,10 @@ class BackgroundsController extends Controller
                 'message' => 'Invalid filename',
             ], 400);
         }
-        
+
         // Use basename as additional protection
         $safeFile = basename($file);
-        
+
         //check if the file exists
         if (!Storage::disk('backgrounds')->exists($safeFile)) {
             return response()->json([
@@ -157,7 +175,7 @@ class BackgroundsController extends Controller
         if (!FileHelper::validatePathParameter($file)) {
             abort(400, 'Invalid filename');
         }
-        
+
         // Use basename as additional protection
         $safeFile = basename($file);
 
@@ -196,14 +214,14 @@ class BackgroundsController extends Controller
         if (!FileHelper::validatePathParameter($file)) {
             abort(400, 'Invalid filename');
         }
-        
+
         // Use basename as additional protection
         $safeFile = basename($file);
 
         // For thumbnails, we always use .webp extension for the cached file
         $thumbFilename = pathinfo($safeFile, PATHINFO_FILENAME) . '.webp';
         $cachedPath = Storage::disk('backgrounds')->path('cache/thumbs/' . $thumbFilename);
-        
+
         // Check if we have a cached version
         if (file_exists($cachedPath)) {
             return response()->file($cachedPath, ['Content-Type' => 'image/webp']);
@@ -240,7 +258,7 @@ class BackgroundsController extends Controller
         $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
         $mimeType = $extension === 'webm' ? 'video/webm' : 'video/mp4';
         $fileSize = filesize($fullPath);
-        
+
         $headers = [
             'Content-Type' => $mimeType,
             'Accept-Ranges' => 'bytes',
@@ -249,47 +267,47 @@ class BackgroundsController extends Controller
 
         // Check for range request
         $range = request()->header('Range');
-        
+
         if ($range) {
             // Parse the range header
             preg_match('/bytes=(\d+)-(\d*)/', $range, $matches);
             $start = intval($matches[1]);
             $end = isset($matches[2]) && $matches[2] !== '' ? intval($matches[2]) : $fileSize - 1;
-            
+
             // Ensure valid range
             if ($start > $end || $start >= $fileSize) {
                 return response('', 416)->header('Content-Range', "bytes */$fileSize");
             }
-            
+
             $length = $end - $start + 1;
-            
+
             $headers['Content-Range'] = "bytes $start-$end/$fileSize";
             $headers['Content-Length'] = $length;
-            
+
             // Use larger buffer (64KB) for better throughput through tunnels/proxies
             $headers['X-Accel-Buffering'] = 'no';
-            
+
             return response()->stream(function () use ($fullPath, $start, $length) {
                 $stream = fopen($fullPath, 'rb');
                 fseek($stream, $start);
                 $remaining = $length;
                 $bufferSize = 65536; // 64KB buffer for better throughput
-                
+
                 while ($remaining > 0 && !feof($stream)) {
                     $readSize = min($bufferSize, $remaining);
                     echo fread($stream, $readSize);
                     $remaining -= $readSize;
                     flush();
                 }
-                
+
                 fclose($stream);
             }, 206, $headers);
         }
-        
+
         // No range request - serve entire file
         $headers['Content-Length'] = $fileSize;
         $headers['X-Accel-Buffering'] = 'no'; // Disable proxy buffering for streaming
-        
+
         return response()->stream(function () use ($fullPath) {
             $stream = fopen($fullPath, 'rb');
             while (!feof($stream)) {
@@ -313,13 +331,13 @@ class BackgroundsController extends Controller
         // -vframes 1 = extract only 1 frame
         // -vf scale=100:-1 = scale to 100px width, maintain aspect ratio
         $tempPath = $outputPath . '.tmp.png';
-        
+
         $command = sprintf(
             'ffmpeg -ss 00:00:01 -i %s -vframes 1 -vf "scale=100:-1" -y %s 2>/dev/null',
             escapeshellarg($videoPath),
             escapeshellarg($tempPath)
         );
-        
+
         exec($command, $output, $returnCode);
 
         // If seeking to 1 second failed (video too short), try from start

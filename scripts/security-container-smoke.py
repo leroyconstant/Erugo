@@ -56,9 +56,32 @@ assert request("POST", "/api/tusd-hooks", {"Type": "post-terminate"})[0] == 404
 assert request("POST", "/files/", b"", headers={"Tus-Resumable": "1.0.0", "Upload-Length": "4"})[0] == 401
 
 
-for extension in [{"Upload-Concat": "partial"}, {"Upload-Defer-Length": "1"}]:
+for extension in [{"Upload-Defer-Length": "1"}]:
     status, _, body = request("POST", "/files/", b"", owner, {"Tus-Resumable": "1.0.0", **extension})
     assert status == 400, (status, body)
+
+
+
+# Exercise tusd concatenation through Caddy, including cross-account isolation.
+partials = []
+for payload in [b"ab", b"cd"]:
+    status, headers, body = request("POST", "/files/", b"", owner, {
+        "Tus-Resumable": "1.0.0", "Upload-Length": "2", "Upload-Concat": "partial",
+    })
+    assert status == 201, (status, body)
+    location = headers["Location"]
+    assert request("HEAD", location, token=other, headers={"Tus-Resumable": "1.0.0"})[0] == 404
+    status, _, body = request("PATCH", location, payload, owner, {
+        "Tus-Resumable": "1.0.0", "Upload-Offset": "0", "Content-Type": "application/offset+octet-stream",
+    })
+    assert status == 204, (status, body)
+    partials.append(location)
+concat = {"Tus-Resumable": "1.0.0", "Upload-Concat": "final;" + " ".join(partials),
+          "Upload-Metadata": "filename " + base64.b64encode(b"parallel.txt").decode()}
+assert request("POST", "/files/", b"", other, concat)[0] == 400
+status, headers, body = request("POST", "/files/", b"", owner, concat)
+assert status == 201, (status, body)
+assert request("HEAD", headers["Location"], token=owner, headers={"Tus-Resumable": "1.0.0"})[0] == 200
 
 
 def upload(payload, filename, bundle=False):

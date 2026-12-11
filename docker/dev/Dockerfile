@@ -27,6 +27,8 @@ RUN apk add --no-cache --upgrade \
     php84-pdo_pgsql \
     php84-pdo_sqlite \
     php84-gd \
+    php84-pecl-imagick \
+    imagemagick \
     php84-curl \
     php84-pecl-mongodb \
     php84-pecl-imap \

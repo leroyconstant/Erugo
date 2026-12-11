@@ -10,7 +10,7 @@ use App\Services\SettingsService;
 
 /**
  * Controller responsible for managing authentication providers
- * 
+ *
  * This controller handles CRUD operations for authentication providers
  * such as OAuth, SAML, OpenID Connect, etc. It includes both admin-only endpoints
  * and public-facing endpoints.
@@ -19,7 +19,7 @@ class AuthProvidersController extends Controller
 {
   /**
    * Build the callback URL for an auth provider using the application_url setting
-   * 
+   *
    * @param string $uuid UUID of the auth provider
    * @return string The callback URL
    */
@@ -27,19 +27,19 @@ class AuthProvidersController extends Controller
   {
     $settingsService = app(SettingsService::class);
     $applicationUrl = $settingsService->get('application_url');
-    
+
     // Remove trailing slash if present
     $applicationUrl = rtrim($applicationUrl, '/');
-    
+
     return $applicationUrl . '/auth/provider/' . $uuid . '/callback';
   }
 
   /**
    * Retrieve all authentication providers with complete information
-   * 
+   *
    * This admin-only endpoint returns all details about each auth provider,
    * including configuration and metadata from the provider class.
-   * 
+   *
    * @return \Illuminate\Http\JsonResponse JSON response with all auth providers
    */
   public function index()
@@ -100,9 +100,9 @@ class AuthProvidersController extends Controller
 
   /**
    * Get the callback URL for a specific authentication provider by UUID
-   * 
+   *
    * This endpoint returns the callback URL for a given auth provider UUID.
-   * 
+   *
    * @param string $uuid UUID of the auth provider
    * @return \Illuminate\Http\JsonResponse JSON response with the callback URL
    */
@@ -119,7 +119,7 @@ class AuthProvidersController extends Controller
 
   /**
    * Convert short class name to fully qualified class name
-   * 
+   *
    * @param string $class Short class name
    * @return string Fully qualified class name
    */
@@ -130,10 +130,10 @@ class AuthProvidersController extends Controller
 
   /**
    * Update multiple authentication providers in a single request
-   * 
+   *
    * This admin-only endpoint allows bulk updating of provider configurations.
    * It validates each provider before saving any changes.
-   * 
+   *
    * @param Request $request HTTP request containing provider data
    * @return \Illuminate\Http\JsonResponse Status of the update operation
    */
@@ -177,13 +177,11 @@ class AuthProvidersController extends Controller
         $this->saveProvider($provider);
       }
     } catch (\Exception $e) {
-      // If any save operation fails, return error response
+      // If any save operation fails, log the details and return a generic error
+      \Log::error('Error saving auth provider: ' . $e->getMessage());
       return response()->json([
         'status' => 'error',
         'message' => 'Error saving provider',
-        'data' => [
-          'error' => $e->getMessage()
-        ]
       ], 500);
     }
 
@@ -196,7 +194,7 @@ class AuthProvidersController extends Controller
 
   /**
    * Save a single provider to the database
-   * 
+   *
    * @param array $provider Provider data to save
    * @return AuthProvider Updated auth provider model
    * @throws \Exception If provider not found
@@ -235,10 +233,10 @@ class AuthProvidersController extends Controller
 
   /**
    * Validate a provider's configuration and add errors to error bag if invalid
-   * 
+   *
    * This method validates both the base details (name, etc.) and the
    * provider-specific configuration.
-   * 
+   *
    * @param array $provider Provider data to validate
    * @param MessageBag $errorBag Error bag to add validation errors to
    * @return bool True if provider is valid, false otherwise
@@ -285,10 +283,10 @@ class AuthProvidersController extends Controller
 
   /**
    * Delete an authentication provider by its ID
-   * 
+   *
    * This admin-only endpoint deletes the specified authentication provider
    * from the database.
-   * 
+   *
    * @param int $id ID of the authentication provider to delete
    * @return \Illuminate\Http\JsonResponse JSON response with the result of the deletion
    */
@@ -322,10 +320,10 @@ class AuthProvidersController extends Controller
 
   /**
    * Retrieve a list of available provider types
-   * 
+   *
    * This method scans the AuthProviders namespace for classes that follow the
    * naming convention of XXXAuthProvider and returns their names.
-   * 
+   *
    * @return \Illuminate\Http\JsonResponse JSON response with available provider types
    */
   public function listAvailableProviderTypes()
@@ -372,10 +370,10 @@ class AuthProvidersController extends Controller
 
   /**
    * Retrieve a list of auth providers with minimal information
-   * 
+   *
    * This public endpoint returns only the essential information about
    * enabled auth providers (ID, name, and icon) for use in login pages.
-   * 
+   *
    * @return \Illuminate\Http\JsonResponse JSON response with simplified auth providers list
    */
   public function list()
@@ -474,6 +472,18 @@ class AuthProvidersController extends Controller
 
     $stored = (array) $existing->provider_config;
     $submitted = (array) ($provider['provider_config'] ?? []);
+
+    // If the address the secret gets sent to changes (base_url, tenant),
+    // the secret has to be typed in again. Otherwise an admin who can't see
+    // the secret could point the provider at their own server and have
+    // Erugo send it there on the next sign-in. The validator then asks for it.
+    foreach (['base_url', 'tenant'] as $addressKey) {
+      if (array_key_exists($addressKey, $submitted)
+        && (string) $submitted[$addressKey] !== (string) ($stored[$addressKey] ?? '')) {
+        $provider['provider_config'] = $submitted;
+        return $provider;
+      }
+    }
 
     foreach ($class::getSecretConfigKeys() as $key) {
       if (($submitted[$key] ?? '') === '' && isset($stored[$key])) {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AuthTokens;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -9,13 +10,19 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 
 use App\Models\User;
+use App\Services\PasswordTokens;
+use App\Models\LiveshareInvite;
+use App\Models\LiveshareMember;
+use App\Models\Setting;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use App\Mail\passwordResetMail;
 use App\Jobs\sendEmail;
+use App\Services\AccountActivation;
 use Illuminate\Auth\Events\PasswordReset;
 use App\Models\ReverseShareInvite;
 use Illuminate\Support\Facades\Crypt;
-use App\Services\TokenService;
+use Illuminate\Contracts\Encryption\DecryptException;
 
 
 class AuthController extends Controller
@@ -39,13 +46,36 @@ class AuthController extends Controller
         }
 
         $credentials = $request->only('email', 'password');
-        $credentials['active'] = true;
+        $credentials['email'] = strtolower(trim($credentials['email']));
 
         if (!Auth::attempt($credentials)) {
-            return response()->json(['message' => 'Invalid credentials'], 401);
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Unauthorized'
+            ], 401);
         }
+
         $user = Auth::user();
 
+        if (!$user->active) {
+            Auth::logout();
+
+            // The password was right but the email was never verified, which
+            // older versions didn't enforce. Tell the login page so it can show
+            // the code screen, where a new code can be sent.
+            if (AccountActivation::awaitingVerification($user)) {
+                return response()->json([
+                    'status' => 'error',
+                    'code' => 'EMAIL_NOT_VERIFIED',
+                    'message' => 'Account is not active'
+                ], 403);
+            }
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Account is not active'
+            ], 403);
+        }
 
         return $this->respondWithToken($user);
     }
@@ -62,8 +92,9 @@ class AuthController extends Controller
             ], 401);
         }
 
-        //get the user from the token
-        $user = app(TokenService::class)->authenticate($refreshToken, ['refresh']);
+        //get the user from the token. It must be a refresh token, so a
+        //60-minute access token can't be swapped for a long-lived one.
+        $user = AuthTokens::userFromRefreshToken($refreshToken);
 
         if (!$user) {
             return response()->json([
@@ -72,21 +103,25 @@ class AuthController extends Controller
             ], 401);
         }
 
+        if (!$user->active) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Account is not active'
+            ], 403);
+        }
+
         return $this->respondWithToken($user);
     }
 
     //logout the user
     public function logout()
     {
-        app(TokenService::class)->invalidate(request()->bearerToken());
-        app(TokenService::class)->invalidate(request()->cookie('refresh_token'));
-
-        //clear the refresh_token cookie
-        $cookie = app(TokenService::class)->forgetCookie();
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Logout successful'
-        ])->withCookie($cookie);
+        $tokens = app(\App\Services\TokenService::class);
+        $tokens->invalidate(request()->bearerToken());
+        $tokens->invalidate(request()->cookie('refresh_token'));
+        Auth::forgetGuards();
+        return response()->json(['status' => 'success', 'message' => 'Logout successful'])
+            ->withCookie($this->refreshTokenCookie('', -1));
     }
 
     public function acceptReverseShareInvite(Request $request)
@@ -105,9 +140,16 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $token = Crypt::decryptString($request->token);
+        try {
+            $token = Crypt::decryptString($request->token);
+        } catch (DecryptException $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Invalid or expired token'
+            ], 401);
+        }
 
-        $user = app(TokenService::class)->authenticate($token, ['invite']);
+        $user = \App\Support\AuthTokens::userFromToken($token, ['invite']);
 
         if (!$user) {
             return response()->json([
@@ -139,17 +181,139 @@ class AuthController extends Controller
             ], 404);
         }
 
-
+        // The invite and the emailed token stay valid until the guest's upload
+        // creates a share, so a failed or abandoned upload can be retried
+        // from the same link.
         return $this->respondWithToken($user);
+    }
+
+    /**
+     * Register a new user via a liveshare invite token.
+     */
+    public function registerViaInvite(Request $request, string $token)
+    {
+        $invite = LiveshareInvite::where('token', $token)
+            ->with('liveshare')
+            ->first();
+
+        if (!$invite) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Invite not found'
+            ], 404);
+        }
+
+        if (!$invite->canBeUsed()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $invite->isExpired() ? 'This invite has expired' : 'This invite has been used up'
+            ], 410);
+        }
+
+        User::normalizeRequestEmail($request);
+
+        $validator = Validator::make($request->all(), [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'unique:users,email'],
+            'password' => ['required', 'confirmed', PasswordRule::min(8)],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Validation failed',
+                'data' => [
+                    'errors' => $validator->errors()
+                ]
+            ], 422);
+        }
+
+        // For email invites, verify the email matches
+        if ($invite->type === 'email' && !$invite->isValidForEmail($request->email)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'This invite was sent to a different email address'
+            ], 403);
+        }
+
+        // Determine if user should be restricted based on self-registration setting
+        $selfRegEnabled = Setting::where('key', 'self_registration_enabled')->first();
+        $isRestricted = !($selfRegEnabled && $selfRegEnabled->value === 'true');
+
+        $user = User::createAccount([
+            'name' => $request->name,
+            'email' => $request->email,
+            'password' => Hash::make($request->password),
+        ], [
+            'admin' => false,
+            'active' => true,
+            'must_change_password' => false,
+            'is_restricted' => $isRestricted,
+        ]);
+
+        // Add user as a member of the liveshare
+        LiveshareMember::create([
+            'liveshare_id' => $invite->liveshare->id,
+            'user_id' => $user->id,
+            'role' => $invite->role,
+        ]);
+
+        $invite->recordUse();
+
+        // Log the user in and return JWT + liveshare info
+        $token = Auth::login($user);
+
+        if (!$token) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to create session'
+            ], 500);
+        }
+
+        $refreshMinutes = config('jwt.refresh_token_ttl.web');
+        $refreshToken = AuthTokens::issueRefreshToken($user, $refreshMinutes);
+        $cookie = $this->refreshTokenCookie($refreshToken, $refreshMinutes);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Registration successful',
+            'data' => [
+                'access_token' => $token,
+                'token_type' => 'Bearer',
+                'expires_in' => config('jwt.ttl') * 60,
+                'guest' => false,
+                'liveshare_long_id' => $invite->liveshare->long_id,
+            ]
+        ])->withCookie($cookie);
+    }
+
+    /**
+     * The refresh_token cookie. It is marked Secure when the request came in
+     * over HTTPS, either directly or through a proxy listed in the trusted
+     * proxies setting. Over plain HTTP it is sent without the flag, because
+     * browsers drop Secure cookies set on an http:// page and login would
+     * stop working for installs that run without TLS on a LAN.
+     */
+    private function refreshTokenCookie(string $value, int $minutes)
+    {
+        return cookie('refresh_token', $value, $minutes, '/', null, request()->isSecure() || (bool) config('erugo.secure_cookies', true), true, false, 'lax');
     }
 
     private function respondWithToken($user)
     {
-        if (!$user || !$user->active) {
-            return response()->json(['message' => 'Account unavailable'], 401);
+        $token = Auth::login($user);
+
+        if (!$token) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Unauthorized'
+            ], 401);
         }
-        $token = app(TokenService::class)->issue($user);
-        $cookie = app(TokenService::class)->refreshCookie($user);
+
+        $refreshMinutes = config('jwt.refresh_token_ttl.web');
+        $refreshToken = AuthTokens::issueRefreshToken($user, $refreshMinutes);
+
+        $cookie = $this->refreshTokenCookie($refreshToken, $refreshMinutes);
 
         return response()->json([
             'status' => 'success',
@@ -157,7 +321,7 @@ class AuthController extends Controller
             'data' => [
                 'access_token' => $token,
                 'token_type' => 'Bearer',
-                'expires_in' => 3600,
+                'expires_in' => config('jwt.ttl') * 60,
                 'guest' => $user->is_guest
             ]
         ])->withCookie($cookie);
@@ -179,6 +343,7 @@ class AuthController extends Controller
             ], 422);
         }
 
+        $request->merge(['email' => strtolower(trim($request->email))]);
         $user = User::where('email', $request->email)->first();
 
         if (!$user) {
@@ -217,22 +382,40 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $status = Password::reset(
+        $request->merge(['email' => strtolower(trim($request->email))]);
+
+        $status = PasswordTokens::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function ($user, $password) {
                 $user->forceFill([
                     'password' => Hash::make($password),
                     'remember_token' => Str::random(60),
                     'must_change_password' => false,
+                    // Sign out every existing session.
+                    'token_version' => (int) $user->token_version + 1,
+                    // The reset link went to this address, so it's proven.
+                    'email_unconfirmed' => false,
                 ])->save();
 
                 event(new PasswordReset($user));
             }
         );
 
+        $refreshMinutes = config('jwt.refresh_token_ttl.web');
         if ($status === Password::PASSWORD_RESET) {
             $user = User::where('email', $request->email)->first();
-            $cookie = $user->active ? app(TokenService::class)->refreshCookie($user) : app(TokenService::class)->forgetCookie();
+
+            // The password is changed either way, but an inactive account
+            // gets no refresh cookie, the same as at login.
+            if (!$user->active) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Account is not active'
+                ], 403);
+            }
+
+            $refreshToken = AuthTokens::issueRefreshToken($user, $refreshMinutes);
+            $cookie = $this->refreshTokenCookie($refreshToken, $refreshMinutes);
             return response()->json([
                 'status' => 'success',
                 'message' => 'Password reset successfully'
@@ -288,6 +471,15 @@ class AuthController extends Controller
             return response()->json([
                 'status' => 'error',
                 'message' => 'This invite was sent to a different email address'
+            ], 403);
+        }
+
+        // Anyone can type a new email into their profile, so a changed email
+        // only counts once a password reset link sent to it has been used.
+        if ($user->email_unconfirmed) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Please confirm your email address first: use "Forgot password" to send a reset link to it.'
             ], 403);
         }
 

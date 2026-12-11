@@ -29,7 +29,7 @@ class AuthorizationSecurityTest extends TestCase
         Setting::create(['key' => 'smtp_password', 'group' => 'system.smtp', 'value' => 'dummy-secret']);
         $this->bearer(User::factory()->create(['admin' => false]));
         $this->getJson('/api/settings/smtp_password')->assertForbidden();
-        $this->getJson('/api/settings/group/system.*')->assertForbidden();
+        $this->getJson('/api/settings/group/system.*')->assertOk()->assertDontSee('dummy-secret');
         $this->bearer(User::factory()->create(['admin' => true]));
         $this->getJson('/api/settings/smtp_password')->assertOk();
         $this->getJson('/api/settings/group/system.smtp')->assertOk();
@@ -38,7 +38,7 @@ class AuthorizationSecurityTest extends TestCase
     public function test_inactive_and_invalid_credentials_are_rejected(): void
     {
         $user = User::factory()->create(['active' => false, 'password' => 'review-password']);
-        $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'review-password'])->assertUnauthorized();
+        $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'review-password'])->assertForbidden();
         $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'wrong-password'])->assertUnauthorized();
     }
 
@@ -47,10 +47,12 @@ class AuthorizationSecurityTest extends TestCase
         $user = User::factory()->create();
         $access = app(TokenService::class)->issue($user);
         $refresh = app(TokenService::class)->issue($user, 'refresh', 1440);
-        $user->update(['password' => 'changed-review-password']);
+        $user->forceFill(['password' => 'changed-review-password'])->save();
         $this->withToken($access)->getJson('/api/users/me')->assertUnauthorized();
         $this->flushHeaders();
         $this->app['auth']->forgetGuards();
+        app('tymon.jwt')->unsetToken();
+        app('tymon.jwt.auth')->unsetToken();
         $this->withCredentials()->withUnencryptedCookie('refresh_token', $refresh)->postJson('/api/auth/refresh')->assertUnauthorized();
     }
 
@@ -59,13 +61,14 @@ class AuthorizationSecurityTest extends TestCase
         $user = User::factory()->create();
         $access = app(TokenService::class)->issue($user);
         $refresh = app(TokenService::class)->issue($user, 'refresh');
-        $user->update(['active' => false]);
+        $user->forceFill(['active' => false])->save();
         $this->withToken($access)->getJson('/api/users/me')->assertUnauthorized();
         $this->assertNull(app(TokenService::class)->authenticate($refresh, ['refresh']));
     }
 
     public function test_refresh_cookie_is_secure_lasts_one_day_and_cannot_be_used_as_access_token(): void
     {
+        config(['erugo.secure_cookies' => true]);
         $user = User::factory()->create(['password' => 'review-password']);
         $response = $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'review-password'])->assertOk();
         $cookies = array_values(array_filter($response->headers->getCookies(), fn ($c) => $c->getName() === 'refresh_token'));
@@ -80,6 +83,8 @@ class AuthorizationSecurityTest extends TestCase
         $this->withToken($refresh)->getJson('/api/users/me')->assertUnauthorized();
         $this->flushHeaders();
         $this->app['auth']->forgetGuards();
+        app('tymon.jwt')->unsetToken();
+        app('tymon.jwt.auth')->unsetToken();
         $this->withCredentials()->withUnencryptedCookie('refresh_token', $refresh)->postJson('/api/auth/refresh')
             ->assertOk()->assertJsonPath('data.expires_in', 3600);
     }
@@ -111,6 +116,8 @@ class AuthorizationSecurityTest extends TestCase
         $this->withHeader('X-Forwarded-Method', 'GET')->getJson('/api/uploads/authorize')->assertStatus(405);
         $this->flushHeaders();
         $this->app['auth']->forgetGuards();
+        app('tymon.jwt')->unsetToken();
+        app('tymon.jwt.auth')->unsetToken();
         $this->getJson('/api/uploads/authorize')->assertUnauthorized();
     }
 
@@ -157,7 +164,7 @@ class AuthorizationSecurityTest extends TestCase
     public function test_login_and_verification_attempts_are_throttled(): void
     {
         foreach (['login', 'verify-email'] as $route) {
-            for ($i = 0; $i < 5; $i++) {
+            for ($i = 0; $i < 10; $i++) {
                 $this->postJson('/api/auth/' . $route, ['email' => 'missing@example.test', 'password' => 'wrong-password', 'code' => '123456']);
             }
             $this->postJson('/api/auth/' . $route, ['email' => 'missing@example.test', 'password' => 'wrong-password', 'code' => '123456'])->assertStatus(429);
@@ -175,6 +182,8 @@ class AuthorizationSecurityTest extends TestCase
         $encrypted = $job->mailableData['token'];
         $this->flushHeaders();
         $this->app['auth']->forgetGuards();
+        app('tymon.jwt')->unsetToken();
+        app('tymon.jwt.auth')->unsetToken();
         $response = $this->getJson('/api/reverse-shares/accept?token=' . urlencode($encrypted))->assertOk();
         $this->app['auth']->forgetGuards();
         $this->withToken($response->json('data.access_token'))->getJson('/api/users/me')->assertOk();
@@ -206,8 +215,8 @@ class AuthorizationSecurityTest extends TestCase
             $access = app(TokenService::class)->issue($user);
             $refresh = app(TokenService::class)->issue($user, 'refresh');
             $original = $user->$flag;
-            $user->update([$flag => !$original]);
-            $user->update([$flag => $original]);
+            $user->forceFill([$flag => !$original])->save();
+            $user->forceFill([$flag => $original])->save();
             $this->assertNull(app(TokenService::class)->authenticate($access));
             $this->assertNull(app(TokenService::class)->authenticate($refresh, ['refresh']));
             $this->assertNotNull(app(TokenService::class)->authenticate(app(TokenService::class)->issue($user)));

@@ -1,3 +1,25 @@
+# Pass X-Forwarded-* headers on to Laravel when they come from a private
+# address, so a reverse proxy's real client IP isn't lost here. Laravel's own
+# trusted_proxies setting then decides whether to believe them.
+{
+    servers {
+        trusted_proxies static private_ranges
+    }
+
+    # Errors from Caddy itself, such as PHP-FPM or tusd not answering, go to
+    # caddy-error.log along with any request that ended in a 5xx. They still
+    # show in docker logs as well.
+    log errors {
+        output file /var/www/html/storage/logs/caddy-error.log {
+            roll_size 10MiB
+            roll_keep 3
+            roll_keep_for 168h
+        }
+        format json
+        level ERROR
+    }
+}
+
 # Basic Caddyfile for Laravel
 :80 {
     root * /var/www/html/public
@@ -9,13 +31,19 @@
 
     # Enable Gzip compression
     encode gzip
-    
-    # Simplified logging
+
+    # Request log. Static build assets are left out: every page load fetches
+    # them and they say nothing useful.
     log {
-        output file /var/www/html/storage/logs/caddy.log
+        output file /var/www/html/storage/logs/caddy-access.log {
+            roll_size 20MiB
+            roll_keep 7
+            roll_keep_for 168h
+        }
         format json
     }
-    
+    log_skip @build_assets
+
     # Provide security headers
     header {
         # Security headers
@@ -24,7 +52,7 @@
         X-Frame-Options "SAMEORIGIN"
         Referrer-Policy "strict-origin-when-cross-origin"
         X-XSS-Protection "1; mode=block"
-        
+
         # Remove server header
         -Server
     }
@@ -51,31 +79,60 @@
     }
     header @user_assets Cache-Control "public, max-age=300, must-revalidate"
 
-    # Internal hooks are never reachable through the public listener.
-    handle /api/tusd-hooks {
+    # An SVG opened on its own is a page on this site, so any script in it
+    # would run with the user's cookies. Admins can upload an SVG favicon,
+    # which Caddy serves straight from /storage. Stop SVGs running anything.
+    @svg {
+        path *.svg
+    }
+    header @svg Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
+
+    # An uploaded SVG logo is stored as images/logo.svg, but every page asks
+    # for /images/logo.png. Serve the SVG in its place (rewritten below) so it
+    # goes out as image/svg+xml, with the same policy as any other SVG.
+    @svg_logo {
+        path /images/logo.png
+        file /images/logo.svg
+    }
+    header @svg_logo Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
+
+    # Only tusd, running in this container, may call the upload hooks. It
+    # connects over loopback. remote_ip checks the TCP peer address, not
+    # X-Forwarded-For, so a forwarded header can't fake it. The regexp also
+    # catches variants Laravel would still route, such as /index.php/api/...
+    @tusd_hooks_external {
+        path_regexp (?i)tusd-hooks
+    }
+    handle @tusd_hooks_external {
         respond 404
     }
 
+    # Proxy tusd uploads - must be handled before Laravel catches it
     handle /files/* {
         route {
             forward_auth 127.0.0.1:80 {
                 uri /api/uploads/authorize
                 header_up Accept application/json
             }
-            reverse_proxy 127.0.0.1:8080
+            reverse_proxy localhost:8080 {
+            header_up X-Forwarded-Proto {header.X-Forwarded-Proto}
+            header_up X-Forwarded-Host {header.X-Forwarded-Host}
         }
+    }
     }
 
     # Handle everything else with Laravel
     handle {
+        rewrite @svg_logo /images/logo.svg
+
         # Handle static files first
         file_server {
             index index.php
         }
-        
+
         # Handle Laravel's front controller pattern
         try_files {path} {path}/ /index.php?{query}
-        
+
         # Enable PHP processing
         # Read up to 16 MB of a request body before handing the request to
         # PHP-FPM. Without this a client that stops sending halfway ties up

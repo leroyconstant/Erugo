@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, nextTick, watch, computed } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick, watch, computed } from 'vue'
 
 
 //components
@@ -14,6 +14,8 @@ import ReverseInvite from './components/reverseInvite.vue'
 import Background from './components/layout/background.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import CommandPalette from './components/CommandPalette.vue'
+import LiveshareWorkspace from './components/liveshare/workspace.vue'
+import LiveshareInviteAccept from './components/liveshare/inviteAccept.vue'
 
 //3rd party
 import { LogOut, Settings as SettingsIcon, MailPlus } from 'lucide-vue-next'
@@ -25,7 +27,13 @@ import { useTranslate } from '@tolgee/vue'
 import { domData, domError, domSuccess } from './domData'
 import { emitter, store } from './store'
 import { logout } from './api'
-import { checkUrlHash, clearUrlHash } from './composables/useSettingsNavigation'
+import {
+  isSettingsRoute,
+  readSettingsLocation,
+  migrateLegacySettingsHash,
+  openSettings as openSettingsRoute,
+  closeSettings
+} from './composables/useSettingsNavigation'
 
 
 //use
@@ -47,6 +55,13 @@ const toast = useToast()
 const reverseInvite = ref(null)
 
 onMounted(() => {
+  // Old #settings/... links become /settings/... before anything reads the path
+  migrateLegacySettingsHash()
+
+  // If the sign-in check never answers, fall back to the login form
+  if (store.authPending) {
+    setTimeout(() => store.finishAuthCheck(), 15000)
+  }
 
   allowReverseShares.value = domData().allow_reverse_shares
   logoWidth.value = domData().logo_width
@@ -65,11 +80,7 @@ onMounted(() => {
       console.log('domSuccess', domSuccess())
       toast.success(domSuccess())
       if (domSuccess() == 'Account linked successfully') {
-        store.setSettingsOpen(true)
-        settingsPanel.value.setActiveTab('myProfile')
-        setTimeout(() => {
-          settingsPanel.value.handleNavItemClicked('linked_accounts')
-        }, 500)
+        openSettingsRoute('myProfile.linked_accounts')
       }
     })
   }
@@ -84,9 +95,8 @@ onMounted(() => {
 
   //register events
   emitter.on('showPasswordResetForm', () => {
-    settingsPanel.value.setActiveTab('myProfile')
+    openSettingsRoute('myProfile')
     nextTick(() => {
-      store.setSettingsOpen(true)
       nextTick(() => {
         emitter.emit('profileEditActive')
       })
@@ -96,15 +106,36 @@ onMounted(() => {
   // Register settings navigation event listener
   emitter.on('settingsNavigate', handleSettingsNavigate)
 
-  // Check for settings deep-link in URL hash
+  // Back and forward move between settings pages, and in and out of settings
+  window.addEventListener('popstate', handlePopState)
+
+  // Open settings if the page was loaded at /settings/...
   // Delay slightly to ensure user is logged in and settings panel is available
   setTimeout(() => {
     checkSettingsDeepLink()
   }, 100)
 })
 
+onUnmounted(() => {
+  window.removeEventListener('popstate', handlePopState)
+})
+
 const setMode = () => {
-  if (window.location.pathname.includes('shares')) {
+  if (isSettingsRoute()) {
+    // Landed straight on /settings: the upload page sits underneath, so
+    // closing settings (or logging in first) leaves you somewhere useful.
+    store.setMode('upload')
+    setPageTitle('Create Share')
+  } else if (window.location.pathname.startsWith('/liveshares/invite/')) {
+    store.setMode('invite')
+    const parts = window.location.pathname.split('/')
+    store.setInviteToken(parts[parts.length - 1])
+    setPageTitle('Liveshare Invite')
+  } else if (window.location.pathname.startsWith('/liveshares/')) {
+    store.setMode('liveshare')
+    store.setLiveshareCode(window.location.pathname.split('/').pop())
+    setPageTitle('Liveshare')
+  } else if (window.location.pathname.includes('shares')) {
     store.setMode('download')
     downloadShareCode.value = window.location.pathname.split('/').pop()
     setPageTitle('Download Share')
@@ -131,7 +162,7 @@ const handleLogoutClick = () => {
 }
 
 const openSettings = () => {
-  store.setSettingsOpen(true)
+  openSettingsRoute()
 }
 
 const openReverseShareInvite = () => {
@@ -145,7 +176,15 @@ const openReverseShareInvite = () => {
 const handleSettingsNavigate = (navigation) => {
   const { tab, section, subSection, skipUrlUpdate = false } = navigation
 
-  // Open settings panel
+  // Guests have no settings
+  if (store.isGuest()) {
+    if (isSettingsRoute()) {
+      closeSettings()
+    }
+    return
+  }
+
+  // Open settings
   store.setSettingsOpen(true)
 
   // Wait for settings panel to be ready, then navigate
@@ -155,8 +194,12 @@ const handleSettingsNavigate = (navigation) => {
       return
     }
 
-    // Set the active tab (skip URL update if requested)
-    settingsPanel.value.setActiveTab(tab, { updateUrl: !skipUrlUpdate })
+    // Set the active tab (skip URL update if requested). With no tab, the
+    // panel picks the default for this user and corrects the URL.
+    settingsPanel.value.setActiveTab(tab, {
+      updateUrl: !skipUrlUpdate || !tab,
+      replace: skipUrlUpdate
+    })
 
     // If there's a section or sub-section to scroll to, do it after a short delay
     // to allow the tab content to render
@@ -176,16 +219,30 @@ const handleSettingsNavigate = (navigation) => {
 const deepLinkHandled = ref(false)
 
 /**
- * Check for settings deep-link in URL hash on page load
+ * Open settings if the page was loaded at /settings/...
  */
 const checkSettingsDeepLink = () => {
   if (deepLinkHandled.value) return
-  
-  const hashNav = checkUrlHash()
-  if (hashNav && store.isLoggedIn()) {
+
+  const location = readSettingsLocation()
+  if (location && store.isLoggedIn()) {
     deepLinkHandled.value = true
     // Skip URL update since we're already at the correct URL
-    handleSettingsNavigate({ ...hashNav, skipUrlUpdate: true })
+    handleSettingsNavigate({ ...location, skipUrlUpdate: true })
+  }
+}
+
+/**
+ * Keep settings in step with the address bar when the user goes back or forward
+ */
+const handlePopState = () => {
+  const location = readSettingsLocation()
+  if (!location) {
+    store.setSettingsOpen(false)
+    return
+  }
+  if (store.isLoggedIn()) {
+    handleSettingsNavigate({ ...location, skipUrlUpdate: true })
   }
 }
 
@@ -210,12 +267,37 @@ watch(
     <div class="logo-container" v-if="store.mode !== 'setup'">
       <a href="/"><img :src="logoUrl" alt="Erugo" id="logo" :style="{ width: `${logoWidth}px` }" /></a>
     </div>
-    <div class="main">
-      <!-- auth: shows if user is not logged in and the mode is upload -->
-      <Auth v-show="!store.isLoggedIn() && store.mode === 'upload'" ref="auth" />
+    <div class="main" :class="{ 'main--liveshare': store.mode === 'liveshare' }">
+      <!-- auth: shows if user is not logged in and the mode is upload or liveshare (not invite -- invite has its own auth) -->
+      <Auth
+        v-show="!store.isLoggedIn() && !store.authPending && (store.mode === 'upload' || store.mode === 'liveshare')"
+        ref="auth"
+      />
 
-      <!-- uploader: shows if user is logged in and mode is upload -->
-      <Uploader v-if="store.mode === 'upload' && store.isLoggedIn()" />
+      <!-- while the startup sign-in check runs for someone who's probably signed in -->
+      <div
+        class="auth-pending"
+        v-if="store.authPending && !store.isLoggedIn() && (store.mode === 'upload' || store.mode === 'liveshare')"
+        role="status"
+      >
+        <span class="auth-pending-spinner" aria-hidden="true"></span>
+        <span class="auth-pending-label">{{ $t('auth.checking_sign_in') }}</span>
+      </div>
+
+      <!-- uploader: shows if user is logged in, mode is upload, and not restricted -->
+      <Uploader v-if="store.mode === 'upload' && store.isLoggedIn() && !store.isRestricted()" />
+
+      <!-- restricted user landing: shows their liveshares instead of the uploader -->
+      <div class="restricted-landing" v-if="store.mode === 'upload' && store.isLoggedIn() && store.isRestricted()">
+        <div class="restricted-landing-inner">
+          <h2>My Liveshares</h2>
+          <p>You have access to the liveshares listed below. Open settings to manage your profile or view your liveshares.</p>
+          <button @click="openSettings">
+            <SettingsIcon />
+            Open My Liveshares
+          </button>
+        </div>
+      </div>
 
       <!-- downloader -->
       <Downloader v-if="store.mode === 'download'" :downloadShareCode="downloadShareCode" />
@@ -223,11 +305,17 @@ watch(
       <!-- setup wizard: shows if mode is setup -->
       <Setup v-if="store.mode === 'setup'" />
 
+      <!-- liveshare workspace: shows if mode is liveshare and user is logged in -->
+      <LiveshareWorkspace v-if="store.mode === 'liveshare' && store.isLoggedIn()" :liveshareCode="store.liveshareCode" />
+
+      <!-- liveshare invite acceptance page -->
+      <LiveshareInviteAccept v-if="store.mode === 'invite'" :token="store.inviteToken" />
+
       <!-- thank guest for upload: shows if mode is thank_guest_for_upload -->
       <ThankGuestForUpload v-if="store.mode === 'thank_guest_for_upload'" />
     </div>
 
-    <footer>
+    <footer v-if="store.mode !== 'liveshare'">
       <!-- version info: shows if show_powered_by is true -->
       <div class="powered-by" v-if="showPoweredBy">
         {{ $t('Powered by') }}
@@ -239,7 +327,7 @@ watch(
           class="reverse-share-invite-button secondary icon-only"
           :title="t('button.reverse_share_invite')"
           @click="openReverseShareInvite"
-          v-if="!store.isGuest() && allowReverseShares"
+          v-if="!store.isGuest() && !store.isRestricted() && allowReverseShares"
         >
           <MailPlus />
         </button>
@@ -261,8 +349,8 @@ watch(
     <!-- settings: load only if user is logged in -->
     <Settings ref="settingsPanel" v-if="store.isLoggedIn()" />
 
-    <!-- reverse invite: load only if reverse shares are allowed and user is logged in and not a guest -->
-    <ReverseInvite ref="reverseInvite" v-if="allowReverseShares && !store.isGuest() && store.isLoggedIn()" />
+    <!-- reverse invite: load only if reverse shares are allowed and user is logged in and not a guest or restricted -->
+    <ReverseInvite ref="reverseInvite" v-if="allowReverseShares && !store.isGuest() && !store.isRestricted() && store.isLoggedIn()" />
 
     <!-- confirmation dialog: available globally -->
     <ConfirmDialog />
@@ -274,10 +362,92 @@ watch(
 
 
 <style scoped>
+/* Shown in place of the login form for a moment while the browser's saved
+   sign-in is checked. It fades in late, so a quick answer never shows it. */
+.auth-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 40px 20px;
+  color: var(--panel-text-color);
+  animation: auth-pending-in 0.25s ease 0.4s both;
+}
+
+.auth-pending-spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--link-color) 18%, transparent);
+  border-top-color: var(--link-color);
+  animation: auth-pending-spin 0.8s linear infinite;
+}
+
+.auth-pending-label {
+  font-size: 0.9rem;
+  opacity: 0.7;
+}
+
+@keyframes auth-pending-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes auth-pending-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-pending-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
 .erugo-icon {
   width: 20px;
   height: 20px;
   margin-top: -5px;
   margin-left: -5px;
+}
+
+.restricted-landing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+}
+
+.restricted-landing-inner {
+  text-align: center;
+  max-width: 400px;
+
+  h2 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin: 0 0 10px 0;
+  }
+
+  p {
+    font-size: 0.9rem;
+    opacity: 0.7;
+    margin: 0 0 20px 0;
+  }
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
 }
 </style>

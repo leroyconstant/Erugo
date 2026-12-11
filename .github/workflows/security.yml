@@ -21,7 +21,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: gd, mbstring, dom, xml, xmlwriter, pdo_sqlite, curl, sodium, zip
+          extensions: imagick, gd, mbstring, dom, xml, xmlwriter, pdo_sqlite, curl, sodium, zip
           coverage: none
           tools: composer:v2
       - run: composer validate --strict
@@ -30,7 +30,7 @@ jobs:
       - run: vendor/bin/phpunit
 
   container:
-    timeout-minutes: 15
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -76,6 +76,10 @@ jobs:
           exit 1
       - name: Test upload security through Caddy and tusd
         run: python3 scripts/security-container-smoke.py
+      - name: Verify upgrade from the previous published fork
+        run: |
+          docker pull ghcr.io/leroyconstant/erugo@sha256:2f48928f5d12bb2ac278bfe3a42fe5cc73e9242ef7d675ef1b39bea525293c0d
+          python3 -I tests/container/upgrade_paths.py --to erugo-security:test --from ghcr.io/leroyconstant/erugo@sha256:2f48928f5d12bb2ac278bfe3a42fe5cc73e9242ef7d675ef1b39bea525293c0d
       - name: Container logs
         if: failure()
         run: docker logs erugo-security || true
@@ -109,7 +113,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Set published application version
         id: version
-        run: echo "value=0.3.2-fork.20261201-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+        run: echo "value=0.4.0-fork.20261211-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
       - name: Image tags and source labels
         id: meta
         uses: docker/metadata-action@v5
