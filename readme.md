@@ -36,19 +36,19 @@ Les libellés de l’onglet « Licence Pro des applications mobiles » sont trad
 
 | Élément | Valeur |
 | --- | --- |
-| Version publiée | `0.4.0-fork.20261211-2d8c0ae` |
+| Version publiée | `0.4.0-fork.20261211-e339ebd` |
 | Intégration de la release | [`636cb0f`](https://github.com/leroyconstant/Erugo/commit/636cb0ff05bfb9b50b0a130fc7330d00fa3f3a73) |
-| Code de l’image | [`2d8c0ae`](https://github.com/leroyconstant/Erugo/commit/2d8c0ae124d51a0845a089a49ad25da56738aef9) |
-| Image figée | `ghcr.io/leroyconstant/erugo@sha256:18814d2bb249407403d0aeb1ab3421dcd5509296fd1d353709198fd464e66f98` |
-| Tag du code source | `ghcr.io/leroyconstant/erugo:sha-2d8c0ae124d51a0845a089a49ad25da56738aef9` |
+| Code de l’image | [`e339ebd`](https://github.com/leroyconstant/Erugo/commit/e339ebdf69a0940cd14eead846cfbea0a0106684) |
+| Image figée | `ghcr.io/leroyconstant/erugo@sha256:227aa12c36a453e82a07749158ad1b28ac4a9693e8a0cd19894e75d80d991214` |
+| Tag du code source | `ghcr.io/leroyconstant/erugo:sha-e339ebdf69a0940cd14eead846cfbea0a0106684` |
 | Tag de suivi | `ghcr.io/leroyconstant/erugo:latest` |
 | Architectures | `linux/amd64`, `linux/arm64` |
-| Tests PHP | 466 tests / 1 725 assertions, réussis sous PHP 8.4.28 et 8.5.13 |
+| Tests PHP | 476 tests / 1 759 assertions réussis en local ; CI PHP 8.4.28 et 8.5.13 réussies, avec le test DNG ignoré en l’absence du convertisseur CLI |
 | Frontend | Contrôles statiques et compilation Vite réussis |
 | Audits | Aucun avis de vulnérabilité signalé par Composer ou npm à la validation |
 | Conteneur | Démarrage, secrets, hooks privés, propriété des envois, reprise, parallélisation et extraction ZIP bornée vérifiés |
 | Migration depuis l’image précédente | 15 contrôles réussis, aucun échec ; 4 contrôles non applicables aux fonctions absentes de l’ancienne image |
-| Publication | [GitHub Actions — contrôles et publication](https://github.com/leroyconstant/Erugo/actions/runs/48831833676) |
+| Publication | [GitHub Actions — contrôles et publication](https://github.com/leroyconstant/Erugo/actions/runs/48834254715) |
 
 Sauvegarder le volume existant, remplacer un ancien digest dans le Compose par l’image figée ci-dessus (ou suivre `latest`), puis lancer :
 
@@ -630,9 +630,9 @@ Modifications intégrées avant la mise à jour du 1er décembre. Les versions i
 Dernière image vérifiée lors de cette mise à jour : **1er décembre 2026**, pour **AMD64 et ARM64**.
 
 - Registre : [ghcr.io/leroyconstant/erugo](https://github.com/leroyconstant/Erugo/pkgs/container/erugo).
-- Code source : [`2d8c0ae124d51a0845a089a49ad25da56738aef9`](https://github.com/leroyconstant/Erugo/commit/2d8c0ae124d51a0845a089a49ad25da56738aef9).
-- Tag lié au commit : `ghcr.io/leroyconstant/erugo:sha-2d8c0ae124d51a0845a089a49ad25da56738aef9`.
-- Digest de l’index multiarchitecture : `sha256:18814d2bb249407403d0aeb1ab3421dcd5509296fd1d353709198fd464e66f98`.
+- Code source : [`e339ebdf69a0940cd14eead846cfbea0a0106684`](https://github.com/leroyconstant/Erugo/commit/e339ebdf69a0940cd14eead846cfbea0a0106684).
+- Tag lié au commit : `ghcr.io/leroyconstant/erugo:sha-e339ebdf69a0940cd14eead846cfbea0a0106684`.
+- Digest de l’index multiarchitecture : `sha256:227aa12c36a453e82a07749158ad1b28ac4a9693e8a0cd19894e75d80d991214`.
 - Tag de suivi : `ghcr.io/leroyconstant/erugo:latest`. Il évolue après les publications validées de `main` ; le digest ci-dessus reste une référence fixe.
 
 Le SHA du commit identifie le code source ; le digest `sha256:` identifie l’image publiée. Pour installer exactement cette version, utilisez le digest :
@@ -640,7 +640,7 @@ Le SHA du commit identifie le code source ; le digest `sha256:` identifie l’im
 ```yaml
 services:
   app:
-    image: ghcr.io/leroyconstant/erugo@sha256:18814d2bb249407403d0aeb1ab3421dcd5509296fd1d353709198fd464e66f98
+    image: ghcr.io/leroyconstant/erugo@sha256:227aa12c36a453e82a07749158ad1b28ac4a9693e8a0cd19894e75d80d991214
     restart: unless-stopped
     environment:
       APP_ENV: production
