@@ -16,11 +16,11 @@ Les libellés de l’onglet « Licence Pro des applications mobiles » sont trad
 
 | Élément | Valeur |
 | --- | --- |
-| Version publiée | `0.4.0-fork.20261211-a372ef0` |
+| Version publiée | `0.4.0-fork.20261211-2d8c0ae` |
 | Intégration de la release | [`636cb0f`](https://github.com/leroyconstant/Erugo/commit/636cb0ff05bfb9b50b0a130fc7330d00fa3f3a73) |
-| Code de l’image et correctif API native | [`a372ef0`](https://github.com/leroyconstant/Erugo/commit/a372ef0293a9e059254525ee104d671c21434241) |
-| Image figée | `ghcr.io/leroyconstant/erugo@sha256:3ead0e3c38f7bade9f7520b746ff36c76d445ba9e7de304a712bde837ffe5495` |
-| Tag du code source | `ghcr.io/leroyconstant/erugo:sha-a372ef0293a9e059254525ee104d671c21434241` |
+| Code de l’image | [`2d8c0ae`](https://github.com/leroyconstant/Erugo/commit/2d8c0ae124d51a0845a089a49ad25da56738aef9) |
+| Image figée | `ghcr.io/leroyconstant/erugo@sha256:18814d2bb249407403d0aeb1ab3421dcd5509296fd1d353709198fd464e66f98` |
+| Tag du code source | `ghcr.io/leroyconstant/erugo:sha-2d8c0ae124d51a0845a089a49ad25da56738aef9` |
 | Tag de suivi | `ghcr.io/leroyconstant/erugo:latest` |
 | Architectures | `linux/amd64`, `linux/arm64` |
 | Tests PHP | 466 tests / 1 725 assertions, réussis sous PHP 8.4.28 et 8.5.13 |
@@ -28,7 +28,7 @@ Les libellés de l’onglet « Licence Pro des applications mobiles » sont trad
 | Audits | Aucun avis de vulnérabilité signalé par Composer ou npm à la validation |
 | Conteneur | Démarrage, secrets, hooks privés, propriété des envois, reprise, parallélisation et extraction ZIP bornée vérifiés |
 | Migration depuis l’image précédente | 15 contrôles réussis, aucun échec ; 4 contrôles non applicables aux fonctions absentes de l’ancienne image |
-| Publication | [GitHub Actions — contrôles et publication](https://github.com/leroyconstant/Erugo/actions/runs/48828150703) |
+| Publication | [GitHub Actions — contrôles et publication](https://github.com/leroyconstant/Erugo/actions/runs/48831833676) |
 
 Sauvegarder le volume existant, remplacer un ancien digest dans le Compose par l’image figée ci-dessus (ou suivre `latest`), puis lancer :
 
