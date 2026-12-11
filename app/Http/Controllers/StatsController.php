@@ -141,31 +141,23 @@ class StatsController extends Controller
 
     private function getStorageStats()
     {
-        // Get storage path
-        $storagePath = storage_path('app/shares');
-
-        // Calculate used storage from shares table
+        $disk = app(\App\Services\StorageDiskProbe::class)->measure(storage_path('app/shares'));
+        $totalDiskSpace = $disk['total'];
+        $freeDiskSpace = $disk['free'];
+        // Logical share size is separate from all space used on the filesystem.
         $usedBytes = Share::where('status', '!=', 'deleted')->sum('size');
-
-        // If the shares directory doesn't exist, use the app directory or create it
-        if (!file_exists($storagePath)) {
-            $storagePath = storage_path('app');
-        }
-
-        // Get disk space info
-        $totalDiskSpace = disk_total_space($storagePath);
-        $freeDiskSpace = disk_free_space($storagePath);
 
         return [
             'used_bytes' => (int) $usedBytes,
             'used_formatted' => $this->formatBytes($usedBytes),
             'disk_total_bytes' => $totalDiskSpace,
-            'disk_total_formatted' => $this->formatBytes($totalDiskSpace),
+            'disk_total_formatted' => $totalDiskSpace === null ? null : $this->formatBytes($totalDiskSpace),
             'disk_free_bytes' => $freeDiskSpace,
-            'disk_free_formatted' => $this->formatBytes($freeDiskSpace),
-            'disk_used_bytes' => $totalDiskSpace - $freeDiskSpace,
-            'disk_used_formatted' => $this->formatBytes($totalDiskSpace - $freeDiskSpace),
-            'disk_usage_percent' => round((($totalDiskSpace - $freeDiskSpace) / $totalDiskSpace) * 100, 1),
+            'disk_free_formatted' => $freeDiskSpace === null ? null : $this->formatBytes($freeDiskSpace),
+            'disk_used_bytes' => $disk['used'],
+            'disk_used_formatted' => $disk['used'] === null ? null : $this->formatBytes($disk['used']),
+            'disk_usage_percent' => $disk['percent'],
+            'disk_measurement_available' => $disk['total'] !== null,
             'shares_usage_percent' => $totalDiskSpace > 0 ? round(($usedBytes / $totalDiskSpace) * 100, 1) : 0,
             'logical_bytes' => (int) $usedBytes,
             'logical_formatted' => $this->formatBytes($usedBytes),
@@ -359,7 +351,7 @@ class StatsController extends Controller
             return '0 B';
         }
 
-        $units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+        $units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
         $base = log($bytes, 1024);
         $index = floor($base);
 

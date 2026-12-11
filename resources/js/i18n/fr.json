@@ -451,7 +451,32 @@
       "documentation_desc": "Guides d'installation et d'utilisation d'Erugo",
       "github_desc": "Code source, tickets et versions",
       "discord_desc": "Discuter avec d'autres utilisateurs d'Erugo",
-      "support_title": "Soutenir Erugo"
+      "support_title": "Soutenir Erugo",
+      "storage_volume": "Occupation du volume",
+      "storage_free": "Espace disponible",
+      "shares_logical": "Volume logique des partages Erugo",
+      "storage_unavailable": "Mesure du stockage indisponible",
+      "storage_volume_description": "La jauge mesure le volume qui héberge les fichiers Erugo, y compris les autres données et l’espace réservé. La taille logique des partages peut compter plusieurs fois les fichiers partagés sans copie supplémentaire.",
+      "ios_app": {
+        "app_name": "L’application Erugo pour iPhone et iPad",
+        "description": "Emportez Erugo partout avec vous : envoyez des fichiers, gérez vos partages et administrez votre serveur depuis votre iPhone ou votre iPad.",
+        "feature_1": "Envoyez des fichiers depuis toute application via le menu de partage",
+        "feature_1_desc": "Utilisez le menu de partage iOS pour envoyer des fichiers vers Erugo depuis vos applications.",
+        "feature_1_title": "Partagez depuis vos applications",
+        "feature_2": "Suivez les envois dans la Dynamic Island avec les activités en direct",
+        "feature_2_desc": "Suivez la progression grâce aux notifications en direct et à la Dynamic Island.",
+        "feature_2_title": "Suivez vos envois en direct",
+        "feature_3": "Les envois continuent en arrière-plan",
+        "feature_3_desc": "Continuez à utiliser votre appareil pendant l’envoi de vos fichiers.",
+        "feature_3_title": "Envoyez en arrière-plan",
+        "feature_4": "Administrez votre serveur depuis votre mobile",
+        "feature_4_desc": "Gérez les utilisateurs, les paramètres et les statistiques depuis votre appareil mobile.",
+        "feature_4_title": "Administrez où que vous soyez",
+        "more_info": "En savoir plus",
+        "testflight": "Télécharger la version bêta sur TestFlight",
+        "tagline": "Retrouvez Erugo dans votre poche.",
+        "title": "Application iOS"
+      }
     },
     "account": {
       "change_password": "Modifier mon mot de passe",

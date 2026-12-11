@@ -9,6 +9,22 @@ Les tableaux complets sont également disponibles dans [FORK_CHANGES.md](FORK_CH
 ## Mise à jour du 11 décembre 2026 — Erugo 0.4.0
 
 <details>
+<summary>Correctif À propos — traduction iOS et mesure du stockage</summary>
+
+| Élément | Correction |
+| --- | --- |
+| Application iOS | Tous les titres, descriptions, fonctionnalités et liens sont traduits en français. |
+| Volume de stockage | Le texte et la jauge affichent la même occupation du système de fichiers qui héberge les partages. Les autres données et l’espace réservé du volume sont inclus. |
+| Partages Erugo | Taille logique affichée séparément ; les partages qui réutilisent des fichiers peuvent les compter plusieurs fois sans copie supplémentaire. |
+| Disponibilité | Espace disponible affiché séparément. Une sonde en échec affiche « Mesure du stockage indisponible », sans division par zéro ni faux disque vide. |
+| Unités | Les valeurs calculées en base 1024 sont explicitement nommées KiB, MiB, GiB et TiB. |
+| Contrôles | Cas disque partiellement occupé, vide, plein, sonde en échec et mesures incohérentes, ainsi que séparation des tailles disque/partages testés. |
+
+La capacité affichée est celle que le système de fichiers expose au conteneur sur le volume des partages. Ce correctif ne remplace pas une vérification des quotas ou du montage sur le serveur de production.
+
+</details>
+
+<details>
 <summary>Correctif de traduction — paramètres du système</summary>
 
 Les libellés de l’onglet « Licence Pro des applications mobiles » sont traduits en français : titre, clé de licence, texte de saisie, description et lien d’achat. Les traductions manquantes du titre « Remplacement des fichiers » et de la confirmation de suppression d’un fournisseur d’authentification sont également ajoutées.

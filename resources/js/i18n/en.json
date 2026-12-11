@@ -471,7 +471,12 @@
       "documentation_desc": "Guides for setting up and using Erugo",
       "github_desc": "Source code, issues and releases",
       "discord_desc": "Chat with other Erugo users",
-      "support_title": "Support Erugo"
+      "support_title": "Support Erugo",
+      "storage_volume": "Storage volume usage",
+      "storage_free": "Available space",
+      "shares_logical": "Erugo logical share size",
+      "storage_unavailable": "Storage measurement unavailable",
+      "storage_volume_description": "The meter measures the volume containing Erugo files, including other data and reserved space. Logical share size may count files more than once when shares reuse them without an additional copy."
     },
     "account": {
       "change_password": "Change my password",

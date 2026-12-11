@@ -87,8 +87,8 @@ const databaseDisplayName = computed(() => {
 })
 
 const storagePercent = computed(() => {
-  const value = Number(systemInfo.value?.storage?.disk_usage_percent)
-  if (!Number.isFinite(value)) return 0
+  const value = systemInfo.value?.storage?.disk_usage_percent
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
   return Math.min(Math.max(value, 0), 100)
 })
 
@@ -236,22 +236,33 @@ const OpenExternalLink = (url) => {
 
               <div class="storage" v-if="systemInfo.storage">
                 <div class="storage-heading">
-                  <strong>{{ $t('settings.about.storage') }}</strong>
-                  <span>
-                    {{ systemInfo.storage.used_formatted }} {{ $t('settings.about.of') }}
-                    {{ systemInfo.storage.disk_total_formatted }}
+                  <strong>{{ $t('settings.about.storage_volume') }}</strong>
+                  <span v-if="storagePercent !== null">
+                    {{ systemInfo.storage.disk_used_formatted }} {{ $t('settings.about.of') }}
+                    {{ systemInfo.storage.disk_total_formatted }} ({{ storagePercent }} %)
                   </span>
+                  <span v-else>{{ $t('settings.about.storage_unavailable') }}</span>
                 </div>
                 <div
+                  v-if="storagePercent !== null"
                   class="storage-track"
                   role="meter"
-                  :aria-label="$t('settings.about.storage')"
+                  :aria-label="$t('settings.about.storage_volume')"
                   aria-valuemin="0"
                   aria-valuemax="100"
                   :aria-valuenow="storagePercent"
                 >
                   <span :style="{ width: storagePercent + '%' }"></span>
                 </div>
+                <div class="storage-heading mt-2" v-if="storagePercent !== null">
+                  <span>{{ $t('settings.about.storage_free') }}</span>
+                  <span>{{ systemInfo.storage.disk_free_formatted }}</span>
+                </div>
+                <div class="storage-heading mt-2">
+                  <span>{{ $t('settings.about.shares_logical') }}</span>
+                  <span>{{ systemInfo.storage.logical_formatted }}</span>
+                </div>
+                <p class="storage-note">{{ $t('settings.about.storage_volume_description') }}</p>
               </div>
             </template>
           </div>
@@ -684,6 +695,12 @@ const OpenExternalLink = (url) => {
       font-size: 12px;
       color: var(--sp-card-muted);
     }
+  }
+
+  .storage-note {
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: var(--sp-card-muted);
   }
 
   .storage-track {

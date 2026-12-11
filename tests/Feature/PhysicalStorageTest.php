@@ -177,6 +177,37 @@ class PhysicalStorageTest extends TestCase
     // StatsController: physical/logical metrics exposed
     // ──────────────────────────────────────────────────────────────────────────
 
+    public function test_about_storage_separates_volume_occupation_from_logical_shares(): void
+    {
+        $admin = $this->makeUser(admin: true);
+        $this->makeShareWithFiles($admin, 4);
+        $probe = $this->createMock(\App\Services\StorageDiskProbe::class);
+        $probe->expects($this->once())->method('measure')->with(storage_path('app/shares'))
+            ->willReturn(['total' => 100000, 'free' => 40000, 'used' => 60000, 'percent' => 60.0]);
+        $this->app->instance(\App\Services\StorageDiskProbe::class, $probe);
+        $this->actingAs($admin, 'sanctum')->getJson('/api/stats/system-info')->assertOk()
+            ->assertJsonPath('data.storage.logical_bytes', 2048)
+            ->assertJsonPath('data.storage.logical_formatted', '2 KiB')
+            ->assertJsonPath('data.storage.disk_used_bytes', 60000)
+            ->assertJsonPath('data.storage.disk_total_bytes', 100000)
+            ->assertJsonPath('data.storage.disk_usage_percent', 60)
+            ->assertJsonPath('data.storage.disk_measurement_available', true);
+    }
+
+    public function test_about_storage_stays_available_when_the_disk_probe_fails(): void
+    {
+        $admin = $this->makeUser(admin: true);
+        $probe = $this->createMock(\App\Services\StorageDiskProbe::class);
+        $probe->method('measure')->willReturn(['total' => null, 'free' => null, 'used' => null, 'percent' => null]);
+        $this->app->instance(\App\Services\StorageDiskProbe::class, $probe);
+        $this->actingAs($admin, 'sanctum')->getJson('/api/stats/system-info')->assertOk()
+            ->assertJsonPath('data.storage.disk_measurement_available', false)
+            ->assertJsonPath('data.storage.disk_usage_percent', null)
+            ->assertJsonPath('data.storage.disk_total_formatted', null)
+            ->assertJsonPath('data.storage.disk_used_formatted', null)
+            ->assertJsonPath('data.storage.logical_bytes', 0);
+    }
+
     public function test_stats_endpoint_includes_physical_storage_keys(): void
     {
         $admin = $this->makeUser(admin: true);
