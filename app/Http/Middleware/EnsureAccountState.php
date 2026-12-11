@@ -35,7 +35,7 @@ class EnsureAccountState
             return response()->json(['message' => 'Account unavailable'], 403);
         }
         if ($user && $user->must_change_password && !$request->routeIs(
-            'profile.view', 'profile.update', 'auth.logout', 'auth.refresh', 'app.auth.*', 'app.profile.*', 'app.user.*', 'app.users.me', 'app.users.update', 'app.users.updateMe')) {
+            'profile.view', 'profile.update', 'auth.logout', 'auth.refresh', 'app.auth.*', 'app.profile.*', 'app.user.*', 'app.users.me', 'app.users.update', 'app.users.updateMe', 'app.users.changePassword')) {
             return response()->json(['message' => 'Password change required'], 403);
         }
         return $next($request);

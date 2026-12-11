@@ -197,6 +197,22 @@ class AuthorizationSecurityTest extends TestCase
             ->getJson('/api/uploads/authorize')->assertForbidden();
     }
 
+    public function test_native_required_password_change_remains_accessible_and_revokes_old_token(): void
+    {
+        $user = User::factory()->create(['must_change_password' => true, 'password' => 'current-password']);
+        $oldToken = $this->bearer($user);
+        $response = $this->postJson('/api/app/v1/users/me/change-password', [
+            'current_password' => 'current-password',
+            'password' => 'replacement-password',
+            'password_confirmation' => 'replacement-password',
+        ])->assertOk();
+        $this->assertFalse($user->fresh()->must_change_password);
+        $this->app['auth']->forgetGuards();
+        $this->withToken($response->json('data.access_token'))->getJson('/api/app/v1/users/me')->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($oldToken)->getJson('/api/app/v1/users/me')->assertUnauthorized();
+    }
+
     public function test_concat_and_deferred_length_cannot_bypass_upload_ownership_or_quota(): void
     {
         $this->bearer(User::factory()->create());
