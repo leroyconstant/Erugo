@@ -33,6 +33,10 @@ final class SettingAccess
         'background_slideshow_speed' => SettingVisibility::Public,
         'show_powered_by' => SettingVisibility::Public,
 
+        // ui.layout. The main page reads these to place the upload panel.
+        'upload_layout' => SettingVisibility::Public,
+        'upload_show_my_shares' => SettingVisibility::Public,
+
         // system
         'application_url' => SettingVisibility::Admin,
         'default_language' => SettingVisibility::Public,
@@ -90,14 +94,36 @@ final class SettingAccess
         'email_subject_liveshareInviteMail.twig' => SettingVisibility::Admin,
 
         // system.auth
+        // The login page reads this to decide which ways to sign in it shows.
+        'login_page_mode' => SettingVisibility::Public,
         'self_registration_enabled' => SettingVisibility::Public,
         'self_registration_allow_any_domain' => SettingVisibility::Admin,
         'self_registration_allowed_domains' => SettingVisibility::Admin,
 
-        // system.licence. Admin rather than Secret: /api/app/v1/config hands the
-        // licence to every signed-in mobile app, so hiding it from admins here
-        // would protect nothing.
+        // system.security. The sign-in screen doesn't need it: the server
+        // says when someone has to set up two-factor.
+        'mfa_required_for' => SettingVisibility::Admin,
+        // The sign-in screen shows the passkey button when this is on.
+        'passkey_login_enabled' => SettingVisibility::Public,
+        // The profile page asks the API tokens endpoint, which says whether
+        // tokens are on, so nobody else needs to read this.
+        'api_tokens_enabled' => SettingVisibility::Admin,
+
+        // system.notifications. My Account reads the first to decide whether
+        // to offer the Notifications tab.
+        'notification_channels_user_enabled' => SettingVisibility::Public,
+        'notification_channels_allow_private' => SettingVisibility::Admin,
+
+        // system.licence. Admin rather than Secret: the licence isn't a secret.
+        // /api/app/v1/config returns it to anyone, signed in or not, because the
+        // mobile app reads it before sign-in. The app checks the signature and
+        // that the licence's domain matches the server the user connected to,
+        // so a copied licence does nothing on any other domain.
         'licence' => SettingVisibility::Admin,
+        // The licence key is a secret, like an API token: the server uses it to
+        // fetch the licence from erugo.app. See LicenceService.
+        'licence_key' => SettingVisibility::Secret,
+        'licence_status' => SettingVisibility::Admin,
 
         // system.liveshares
         'liveshares_enabled' => SettingVisibility::Public,

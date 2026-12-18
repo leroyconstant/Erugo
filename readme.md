@@ -6,6 +6,28 @@ Fork de [ErugoOSS/Erugo](https://github.com/ErugoOSS/Erugo), plateforme de parta
 
 Les tableaux complets sont également disponibles dans [FORK_CHANGES.md](FORK_CHANGES.md).
 
+## Mise à jour du 18 décembre 2026 — Erugo 0.5.0
+
+<details>
+<summary>Nouveautés, sécurité et migration depuis 0.4.x</summary>
+
+| Domaine | Changement |
+| --- | --- |
+| Partages | Aperçus et téléchargements à la carte, ZIP générés à la demande et partages multifichiers disponibles à la fin de l’envoi. |
+| Connexion | Authentification à deux facteurs, passkeys et codes de récupération. Le 2FA est facultatif par défaut. |
+| Automatisation | Jetons d’API personnels avec périmètres et expiration, canaux de notification et webhooks. |
+| Administration | Sauvegardes et diagnostics, recherche et filtres, OPcache, traductions complètes. |
+| Sécurité | Correctif amont de validation des chemins de téléversement, protections du fork sur les sessions, l’extraction ZIP et le proxy tusd, y compris pour les jetons d’API. |
+| Interface du fork | Version dans le pied de page administrateur et mesure du volume cohérente dans À propos et Statistiques. |
+
+Sauvegarder la base **et les fichiers partagés** avant de mettre à jour. La sauvegarde SQLite intégrée couvre la base uniquement. Les migrations tournent au démarrage. Les liens existants restent utilisables. Le décompactage progressif des anciens ZIP demande de l’espace libre sur le volume des partages.
+
+Les jetons d’API et les notifications personnelles sont activés par défaut et configurables dans les paramètres système. En cas d’intégration existante, remplacer `GET /api/user` par `GET /api/users/me` et les mises à jour groupées de fournisseurs SSO par `PUT /api/auth-providers/{id}`.
+
+[Notes officielles de la version 0.5.0](https://github.com/ErugoOSS/Erugo/releases/tag/v0.5.0)
+
+</details>
+
 ## Mise à jour du 11 décembre 2026 — Erugo 0.4.0
 
 <details>
@@ -758,11 +780,11 @@ Check out a sample share on our demo site at [demo.erugo.app/shares/tight-silenc
 
 ### Sponsored by BoxToPlay
 
-<a href="https://www.boxtoplay.com/en/vps-hosting/vps-server?ref=erugo-readme">
+<a href="https://www.boxtoplay.com/go/erugogithub">
   <img src="https://github.com/user-attachments/assets/4101b54c-df05-46db-8939-9ad4acb4f26f" alt="Box to Play" width="240">
 </a>
 
-BoxToPlay offers premium VPS and game servers at competitive prices. They have generously contributed server resources to support Erugo's infrastructure, for which I am deeply grateful. Explore their services at [boxtoplay.com](https://www.boxtoplay.com/en/vps-hosting/vps-server?ref=erugo-readme).
+BoxToPlay offers premium VPS and game servers at competitive prices. They have generously contributed server resources to support Erugo's infrastructure, for which I am deeply grateful. Explore their services at [boxtoplay.com](https://www.boxtoplay.com/go/erugogithub).
 
 
 ## Videos Featuring Erugo

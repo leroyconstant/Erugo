@@ -84,6 +84,7 @@ RUN apk add --no-cache --upgrade \
     libcap \
     zip \
     php84-fpm \
+    php84-opcache \
     caddy \
     && ln -s /usr/bin/php84 /usr/bin/php \
     && php -r 'exit(version_compare(PHP_VERSION, "8.4.28", ">=") ? 0 : 1);' \

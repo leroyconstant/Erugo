@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
 import {
   ArrowUpRight,
   BookOpen,
@@ -14,19 +14,57 @@ import {
   Share2,
   Activity,
   CloudUpload,
-  Settings
+  Settings,
+  PackageSearch
 } from 'lucide-vue-next'
+import { useToast } from 'vue-toastification'
+import { useTranslate } from '@tolgee/vue'
 import { domData } from '../../domData'
-import { getSystemInfo } from '../../api'
+import { getSystemInfo, downloadDiagnosticsBundle } from '../../api'
 import { store } from '../../store'
+import DiagnosticsSheet from './DiagnosticsSheet.vue'
 
 // iOS app assets
+import IosAppLinks from './IosAppLinks.vue'
 import iosAppIcon from '../../assets/ios-app/erugo-ios-icon.png'
 import iosMockupUpload from '../../assets/ios-app/ios-mockup-upload.png'
+
+const { t } = useTranslate()
+const toast = useToast()
 
 const version = ref('unknown')
 const systemInfo = ref(null)
 const loading = ref(true)
+
+// Diagnostics bundle. The password is only kept until the sheet has closed.
+const diagnosticsBusy = ref(false)
+const diagnosticsBundle = ref(null)
+const diagnosticsSheetActive = ref(false)
+let diagnosticsClearTimer = null
+
+const downloadDiagnostics = async () => {
+  if (diagnosticsBusy.value) return
+  diagnosticsBusy.value = true
+  try {
+    clearTimeout(diagnosticsClearTimer)
+    diagnosticsBundle.value = await downloadDiagnosticsBundle()
+    diagnosticsSheetActive.value = true
+  } catch (error) {
+    toast.error(
+      error.status === 429 ? t.value('settings.about.diagnostics.too_many') : t.value('settings.about.diagnostics.failed')
+    )
+  } finally {
+    diagnosticsBusy.value = false
+  }
+}
+
+const closeDiagnosticsSheet = () => {
+  diagnosticsSheetActive.value = false
+  // Wait for the sheet to slide away before emptying it
+  diagnosticsClearTimer = setTimeout(() => (diagnosticsBundle.value = null), 400)
+}
+
+onBeforeUnmount(() => clearTimeout(diagnosticsClearTimer))
 
 onMounted(async () => {
   const data = domData()
@@ -118,7 +156,7 @@ const OpenExternalLink = (url) => {
             <dl class="about-facts">
               <div>
                 <dt>{{ $t('settings.about.version') }}</dt>
-                <dd class="mono">{{ version }}</dd>
+                <dd class="mono">{{ version === 'unknown' ? $t('common.unknown') : version }}</dd>
               </div>
               <div>
                 <dt>{{ $t('settings.about.license') }}</dt>
@@ -168,20 +206,7 @@ const OpenExternalLink = (url) => {
               </div>
               <h2>{{ $t('settings.about.ios_app.app_name') }}</h2>
               <p>{{ $t('settings.about.ios_app.tagline') }}</p>
-              <div class="sp-card-actions companion-actions">
-                <button type="button" @click="OpenExternalLink('https://testflight.apple.com/join/Zz2DdSm5')">
-                  {{ $t('settings.about.ios_app.testflight') }}
-                </button>
-                <a
-                  href="https://erugo.app/erugo-mobile-app"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="sp-link-button"
-                >
-                  {{ $t('settings.about.ios_app.more_info') }}
-                  <ArrowUpRight aria-hidden="true" />
-                </a>
-              </div>
+              <IosAppLinks class="companion-actions" />
             </div>
             <div class="companion-shot">
               <img :src="iosMockupUpload" alt="Erugo iOS Upload Screen" />
@@ -265,6 +290,21 @@ const OpenExternalLink = (url) => {
                 <p class="storage-note">{{ $t('settings.about.storage_volume_description') }}</p>
               </div>
             </template>
+
+            <div class="diagnostics">
+              <p>{{ $t('settings.about.diagnostics.description') }}</p>
+              <div class="sp-card-actions">
+                <button type="button" class="secondary" :disabled="diagnosticsBusy" @click="downloadDiagnostics">
+                  <Loader2 v-if="diagnosticsBusy" class="spinner" />
+                  <PackageSearch v-else />
+                  {{
+                    diagnosticsBusy
+                      ? $t('settings.about.diagnostics.generating')
+                      : $t('settings.about.diagnostics.button')
+                  }}
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -300,6 +340,13 @@ const OpenExternalLink = (url) => {
         </section>
       </aside>
     </div>
+    <DiagnosticsSheet
+      v-if="store.isAdmin()"
+      :active="diagnosticsSheetActive"
+      :decryption-key="diagnosticsBundle?.key || ''"
+      :filename="diagnosticsBundle?.filename || ''"
+      @close="closeDiagnosticsSheet"
+    />
   </div>
 </template>
 
@@ -547,21 +594,7 @@ const OpenExternalLink = (url) => {
   }
 
   .companion-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px 18px;
     margin-top: 20px;
-
-    // The TestFlight label is long, so let it wrap instead of overflowing
-    > button {
-      height: auto;
-      min-height: var(--sp-control-height);
-      padding: 8px 16px;
-      line-height: 1.3;
-      white-space: normal;
-      text-align: center;
-    }
   }
 
   .companion-shot {
@@ -701,6 +734,28 @@ const OpenExternalLink = (url) => {
     margin: 10px 0 0;
     font-size: 12px;
     color: var(--sp-card-muted);
+  }
+
+  .diagnostics {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--sp-card-line);
+
+    p {
+      margin: 0 0 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--sp-card-muted);
+    }
+
+    .sp-card-actions {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .spinner {
+      animation: about-spin 1s linear infinite;
+    }
   }
 
   .storage-track {

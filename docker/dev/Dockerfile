@@ -60,6 +60,7 @@ RUN apk add --no-cache --upgrade \
     unzip \
     git \
     php84-fpm \
+    php84-opcache \
     caddy \
     nodejs \
     npm \

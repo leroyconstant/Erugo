@@ -8,7 +8,8 @@ use App\Models\File;
 use App\Models\UploadSession;
 use App\Models\ReverseShareInvite;
 use App\Models\Setting;
-use App\Jobs\CreateShareZip;
+use App\Jobs\ComputeFileChecksums;
+use App\Jobs\RecalculatePhysicalStorage;
 use App\Mail\shareCreatedMail;
 use App\Jobs\sendEmail;
 use App\Utils\PathGuard;
@@ -157,6 +158,26 @@ class AppUploadsController extends Controller
             ], 401);
         }
 
+        if (!$user->is_guest) {
+            return $this->buildShare($request, $user, $expiryDate, null);
+        }
+
+        return ReverseShareInvite::buildGuestShare(
+            $user,
+            fn (ReverseShareInvite $invite) => $this->buildShare($request, $user, $expiryDate, $invite)
+        ) ?? response()->json([
+            'status' => 'error',
+            'code' => 'INVITE_ALREADY_USED',
+            'message' => 'A share has already been created from this invite'
+        ], 409);
+    }
+
+    /**
+     * Move completed uploads into a new share. $invite is the guest's reverse
+     * share invite, and null for a signed-in user.
+     */
+    private function buildShare(Request $request, $user, Carbon $expiryDate, ?ReverseShareInvite $invite): JsonResponse
+    {
         // Generate a unique long ID for the share
         $longId = app('App\Http\Controllers\SharesController')->generateLongId();
 
@@ -260,7 +281,7 @@ class AppUploadsController extends Controller
             'long_id' => $longId,
             'size' => $totalSize,
             'file_count' => $fileCount,
-            'status' => 'pending',
+            'status' => 'ready',
             'password' => $request->password ? Hash::make($request->password) : null,
             'download_limit' => $request->download_limit,
         ]);
@@ -365,12 +386,13 @@ class AppUploadsController extends Controller
             $session->delete();
         }
 
-        // Dispatch job to create ZIP file
-        CreateShareZip::dispatch($share);
+        // Work out the files' CRC32s in the background, so a zip of them
+        // can resume if the download breaks.
+        ComputeFileChecksums::dispatch($share->id);
+        RecalculatePhysicalStorage::dispatch();
 
         // Handle guest user flow
-        if ($user->is_guest) {
-            $invite = $user->invite;
+        if ($invite) {
             $share->public = false;
             $share->invite_id = $invite->id;
             $share->user_id = null;
@@ -383,6 +405,9 @@ class AppUploadsController extends Controller
             }
 
             $invite->finishGuestUpload();
+
+            \App\Services\Notifications\NotificationEvents::shareCreated($share);
+            \App\Services\Notifications\NotificationEvents::reverseShareCompleted($share, $invite);
 
             // Log the user out and delete the guest user
             Auth::logout();
@@ -420,6 +445,9 @@ class AppUploadsController extends Controller
             $activeInvite->guest_user_id = null;
             $activeInvite->save();
 
+            \App\Services\Notifications\NotificationEvents::shareCreated($share);
+            \App\Services\Notifications\NotificationEvents::reverseShareCompleted($share, $activeInvite);
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Share created',
@@ -437,6 +465,8 @@ class AppUploadsController extends Controller
                 }
             }
         }
+
+        \App\Services\Notifications\NotificationEvents::shareCreated($share);
 
         return response()->json([
             'status' => 'success',
@@ -494,6 +524,10 @@ class AppUploadsController extends Controller
      */
     private function sanitizePath(string $path): string
     {
+        // Strip null bytes first so they cannot be used to bypass the ../ checks
+        // below (e.g. ".\0./" becomes "../" after NUL removal if not stripped here).
+        $path = str_replace("\0", '', $path);
+
         // Normalize directory separators
         $path = str_replace('\\', '/', $path);
 
@@ -505,9 +539,6 @@ class AppUploadsController extends Controller
 
         // Remove leading slashes to prevent absolute paths
         $path = ltrim($path, '/');
-
-        // Remove any null bytes
-        $path = str_replace("\0", '', $path);
 
         // Clean up any double slashes that may have resulted
         $path = preg_replace('/\/+/', '/', $path);

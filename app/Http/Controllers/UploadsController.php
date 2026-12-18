@@ -11,7 +11,7 @@ use App\Models\File;
 use App\Models\UploadSession;
 use App\Models\ReverseShareInvite;
 use Carbon\Carbon;
-use App\Jobs\CreateShareZip;
+use App\Jobs\ComputeFileChecksums;
 use App\Jobs\RecalculatePhysicalStorage;
 use App\Utils\PathGuard;
 use App\Mail\shareCreatedMail;
@@ -178,6 +178,25 @@ class UploadsController extends Controller
       ], 403);
     }
 
+    if (!$user->is_guest) {
+      return $this->buildShareFromUploads($request, $user, $expiryDate, null);
+    }
+
+    return ReverseShareInvite::buildGuestShare(
+      $user,
+      fn (ReverseShareInvite $invite) => $this->buildShareFromUploads($request, $user, $expiryDate, $invite)
+    ) ?? response()->json([
+      'status' => 'error',
+      'message' => 'A share has already been created from this invite'
+    ], 409);
+  }
+
+  /**
+   * Move completed uploads into a new share. $invite is the guest's reverse
+   * share invite, and null for a signed-in user.
+   */
+  private function buildShareFromUploads(Request $request, $user, Carbon $expiryDate, ?ReverseShareInvite $invite)
+  {
     // Generate a unique long ID for the share
     $longId = app('App\Http\Controllers\SharesController')->generateLongId();
 
@@ -295,7 +314,9 @@ class UploadsController extends Controller
       'long_id' => $longId,
       'size' => $totalSize,
       'file_count' => $fileCount,
-      'status' => 'pending',
+      // Nothing is zipped ahead of time, so the share can be downloaded as
+      // soon as its files are in place.
+      'status' => 'ready',
       'password' => $password ? Hash::make($password) : null
     ]);
 
@@ -408,12 +429,13 @@ class UploadsController extends Controller
       $session->delete();
     }
 
-    // Dispatch job to create ZIP file
-    CreateShareZip::dispatch($share);
+    // Work out the files' CRC32s in the background, so a zip of them can
+    // resume if the download breaks.
+    ComputeFileChecksums::dispatch($share->id);
+    RecalculatePhysicalStorage::dispatch();
 
-    if ($user->is_guest) {
-      // Guest user flow (unchanged)
-      $invite = $user->invite;
+    if ($invite) {
+      // Guest user flow
       $share->public = false;
       $share->invite_id = $invite->id;
       $share->user_id = null;
@@ -426,6 +448,9 @@ class UploadsController extends Controller
       }
 
       $invite->finishGuestUpload();
+
+      \App\Services\Notifications\NotificationEvents::shareCreated($share);
+      \App\Services\Notifications\NotificationEvents::reverseShareCompleted($share, $invite);
 
       //log the user out
       Auth::logout();
@@ -446,6 +471,12 @@ class UploadsController extends Controller
       ->whereNull('completed_at')
       ->first();
 
+    // A share made with an API token is a script's upload, not this
+    // person's answer to an invite, so it leaves the invite alone.
+    if ($activeInvite && $request->attributes->get(\App\Support\ApiTokens::REQUEST_FLAG)) {
+      $activeInvite = null;
+    }
+
     if ($activeInvite) {
       // Existing user uploading via reverse share invite
       // Keep the share associated with their account but also notify the requester
@@ -465,6 +496,9 @@ class UploadsController extends Controller
       $activeInvite->guest_user_id = null; // Clear the link since upload is done
       $activeInvite->save();
 
+      \App\Services\Notifications\NotificationEvents::shareCreated($share);
+      \App\Services\Notifications\NotificationEvents::reverseShareCompleted($share, $activeInvite);
+
       return response()->json([
         'status' => 'success',
         'message' => 'Share created',
@@ -483,6 +517,8 @@ class UploadsController extends Controller
       }
     }
 
+    \App\Services\Notifications\NotificationEvents::shareCreated($share);
+
     return response()->json([
       'status' => 'success',
       'message' => 'Share created',
@@ -494,7 +530,7 @@ class UploadsController extends Controller
 
   /**
    * Add files to an existing multi-file share.
-   * Moves uploaded files into the share directory, updates the DB, and re-queues zip creation.
+   * Moves uploaded files into the share directory and updates the DB.
    */
   public function addFilesToShare(Request $request, $shareId)
   {
@@ -534,11 +570,10 @@ class UploadsController extends Controller
       return response()->json(['status' => 'error', 'message' => 'No files found for the uploads'], 400);
     }
 
-    // Shares zipped before 0.3.0 only kept the zip. The zip is rebuilt from
-    // the folder below, so put the existing files back in the folder first or
-    // they would drop out of the new zip.
-    if (!$share->restoreFolderFromZip()) {
-      return response()->json(['status' => 'error', 'message' => 'Some of this share\'s files are missing on disk'], 409);
+    // A share from before zips were written on download may still be packed
+    // in one. Its files have to be loose before more can be added.
+    if (!$share->unpackZip()) {
+      return response()->json(['status' => 'error', 'message' => 'This share\'s files could not be unpacked'], 409);
     }
 
     $completePath = storage_path('app/shares/' . $share->path);
@@ -601,16 +636,13 @@ class UploadsController extends Controller
       $session->delete();
     }
 
-    // Delete stale zip so CreateShareZip rebuilds it
-    $zipPath = storage_path('app/shares/' . $share->path . '.zip');
-    if (file_exists($zipPath)) unlink($zipPath);
-
     $share->size       = $share->files()->sum('size');
     $share->file_count = $share->files()->count();
-    $share->status     = 'pending';
+    $share->status     = 'ready';
     $share->save();
 
-    CreateShareZip::dispatch($share);
+    ComputeFileChecksums::dispatch($share->id);
+    RecalculatePhysicalStorage::dispatch();
 
     return response()->json(['status' => 'success', 'message' => 'Files added to share', 'data' => ['share' => $share]]);
   }
@@ -816,6 +848,10 @@ class UploadsController extends Controller
    */
   private function sanitizePath(string $path): string
   {
+    // Strip null bytes first so they cannot be used to bypass the ../ checks
+    // below (e.g. ".\0./" becomes "../" after NUL removal if not stripped here).
+    $path = str_replace("\0", '', $path);
+
     // Normalize directory separators
     $path = str_replace('\\', '/', $path);
 
@@ -827,9 +863,6 @@ class UploadsController extends Controller
 
     // Remove leading slashes to prevent absolute paths
     $path = ltrim($path, '/');
-
-    // Remove any null bytes
-    $path = str_replace("\0", '', $path);
 
     // Clean up any double slashes that may have resulted
     $path = preg_replace('/\/+/', '/', $path);

@@ -349,6 +349,7 @@ class ExternalAuthController extends Controller
             'active' => true,
             'must_change_password' => false,
             'is_guest' => false,
+            'password_set' => false,
         ]);
     }
 
@@ -408,7 +409,8 @@ class ExternalAuthController extends Controller
         }
 
         $refreshMinutes = config('jwt.refresh_token_ttl.web');
-        $refreshToken = AuthTokens::issueRefreshToken($user, $refreshMinutes);
+        // Marked as SSO, so a two-factor policy doesn't end it at the next refresh.
+        $refreshToken = AuthTokens::issueRefreshToken($user, $refreshMinutes, true);
 
         // Create HTTP-only secure cookie with refresh token
         $cookie = cookie('refresh_token', urlencode($refreshToken), $refreshMinutes, null, null, true, true);

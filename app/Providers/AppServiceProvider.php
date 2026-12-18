@@ -82,6 +82,12 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Second step of sign-in. TwoFactor also limits wrong codes per user,
+        // across challenges; this one is per IP.
+        RateLimiter::for('auth-two-factor', function (Request $request) {
+            return Limit::perMinute(20)->by('ip:'.$request->ip());
+        });
+
         RateLimiter::for('auth-forgot-password', function (Request $request) {
             $email = $this->normalizedEmail($request);
 
@@ -140,6 +146,12 @@ class AppServiceProvider extends ServiceProvider
         // multi-file share can be downloaded one file at a time.
         RateLimiter::for('share-download', function (Request $request) {
             return Limit::perMinute(300)->by('ip:'.$request->ip());
+        });
+
+        // Each diagnostics bundle walks the storage folders and reads the
+        // logs, so don't let it be run over and over.
+        RateLimiter::for('diagnostics', function (Request $request) {
+            return Limit::perMinute(3)->by('user:'.($request->user()?->id ?? $request->ip()));
         });
     }
 

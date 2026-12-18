@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\UsersController;
+use App\Http\Controllers\TwoFactorController;
 use App\Http\Middleware\AdminMiddleware as Admin;
 use App\Http\Middleware\NoUsersMiddleware as NoUsers;
 use App\Http\Middleware\EnsureLivesharesAvailable as LivesharesAvailable;
@@ -20,11 +21,14 @@ use App\Http\Controllers\TusdHooksController;
 use App\Http\Controllers\StatsController;
 use App\Http\Controllers\SelfRegistrationController;
 use App\Http\Controllers\BackupsController;
+use App\Http\Controllers\DiagnosticsController;
 use App\Http\Controllers\LivesharesController;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+// ----- API for scripts, signed in with a personal API token -----
+// These are the only routes a token works on. Everything below takes a
+// session token only.
+Route::prefix('v1')->group(base_path('routes/api_v1.php'));
+// ----- end of the API for scripts -----
 
 
 //route group for auth
@@ -53,6 +57,26 @@ Route::group([], function ($router) {
         Route::post('forgot-password', [AuthController::class, 'forgotPassword'])->name('auth.forgotPassword')->middleware('throttle:auth-forgot-password');
         Route::post('reset-password', [AuthController::class, 'resetPassword'])->name('auth.resetPassword')->middleware('throttle:auth-reset-password');
 
+        //second step of a password sign-in for users with 2FA
+        Route::post('two-factor', [AuthController::class, 'twoFactorLogin'])->name('auth.twoFactor')->middleware('throttle:auth-two-factor');
+        Route::post('two-factor/passkey/options', [AuthController::class, 'twoFactorPasskeyOptions'])->name('auth.twoFactor.passkeyOptions')->middleware('throttle:auth-two-factor');
+        Route::post('two-factor/passkey', [AuthController::class, 'twoFactorPasskeyLogin'])->name('auth.twoFactor.passkey')->middleware('throttle:auth-two-factor');
+
+        //the mobile app's passkey page (/auth/app-passkey)
+        Route::post('two-factor/app-passkey/options', [AuthController::class, 'appPasskeyOptions'])->name('auth.twoFactor.appPasskeyOptions')->middleware('throttle:auth-two-factor');
+        Route::post('two-factor/app-passkey', [AuthController::class, 'appPasskeyAnswer'])->name('auth.twoFactor.appPasskey')->middleware('throttle:auth-two-factor');
+
+        //sign in with just a passkey, when an admin has turned it on
+        Route::post('passkey/options', [AuthController::class, 'passkeyLoginOptions'])->name('auth.passkey.options')->middleware('throttle:auth-two-factor');
+        Route::post('passkey/login', [AuthController::class, 'passkeyLogin'])->name('auth.passkey.login')->middleware('throttle:auth-two-factor');
+
+        //first-time setup for users the admin policy requires to have 2FA.
+        //Only the setup token from the password step works here.
+        Route::post('two-factor/setup/totp', [AuthController::class, 'twoFactorSetupTotp'])->name('auth.twoFactor.setupTotp')->middleware('throttle:auth-two-factor');
+        Route::post('two-factor/setup/totp/confirm', [AuthController::class, 'twoFactorSetupTotpConfirm'])->name('auth.twoFactor.setupTotpConfirm')->middleware('throttle:auth-two-factor');
+        Route::post('two-factor/setup/passkey/options', [AuthController::class, 'twoFactorSetupPasskeyOptions'])->name('auth.twoFactor.setupPasskeyOptions')->middleware('throttle:auth-two-factor');
+        Route::post('two-factor/setup/passkey', [AuthController::class, 'twoFactorSetupPasskey'])->name('auth.twoFactor.setupPasskey')->middleware('throttle:auth-two-factor');
+
         // Self-registration routes
         Route::post('register', [SelfRegistrationController::class, 'register'])->name('auth.register')->middleware('throttle:auth-register');
         Route::post('verify-email', [SelfRegistrationController::class, 'verifyEmail'])->name('auth.verifyEmail')->middleware('throttle:auth-verify-email');
@@ -64,8 +88,36 @@ Route::group([], function ($router) {
     Route::group(['prefix' => 'users/me', 'middleware' => ['auth']], function ($router) {
         Route::get('/', [UsersController::class, 'me'])->name('profile.view');
         Route::put('/', [UsersController::class, 'updateMe'])->name('profile.update');
+        Route::put('/preferences', [UsersController::class, 'updateMyPreferences'])->name('profile.preferences');
         Route::delete('/providers/{providerId}', [UsersController::class, 'unlinkProvider'])->name('profile.unlinkProvider');
+
+        //two-factor authentication. Changes need the current password.
+        Route::get('/two-factor', [TwoFactorController::class, 'status'])->name('profile.twoFactor.status');
+        Route::group(['prefix' => 'two-factor', 'middleware' => 'throttle:10,1'], function ($router) {
+            Route::post('/totp/setup', [TwoFactorController::class, 'totpSetup'])->name('profile.twoFactor.totpSetup');
+            Route::post('/totp/confirm', [TwoFactorController::class, 'totpConfirm'])->name('profile.twoFactor.totpConfirm');
+            Route::delete('/totp', [TwoFactorController::class, 'totpDisable'])->name('profile.twoFactor.totpDisable');
+            Route::post('/recovery-codes', [TwoFactorController::class, 'regenerateRecoveryCodes'])->name('profile.twoFactor.recoveryCodes');
+            Route::post('/passkeys/options', [TwoFactorController::class, 'passkeyOptions'])->name('profile.twoFactor.passkeyOptions');
+            Route::post('/passkeys', [TwoFactorController::class, 'passkeyRegister'])->name('profile.twoFactor.passkeyRegister');
+            Route::delete('/passkeys/{id}', [TwoFactorController::class, 'passkeyDelete'])->whereNumber('id')->name('profile.twoFactor.passkeyDelete');
+        });
     });
+
+    // ----- personal API tokens -----
+    //manage my API tokens [auth]. A token can't be used here, so a leaked
+    //token can't make more tokens.
+    Route::group(['prefix' => 'users/me/api-tokens', 'middleware' => ['auth']], function ($router) {
+        Route::get('/', [\App\Http\Controllers\ApiTokensController::class, 'index'])->name('profile.apiTokens.index');
+        Route::post('/', [\App\Http\Controllers\ApiTokensController::class, 'store'])->middleware('throttle:10,1')->name('profile.apiTokens.store');
+        Route::delete('/{id}', [\App\Http\Controllers\ApiTokensController::class, 'destroy'])->whereNumber('id')->name('profile.apiTokens.destroy');
+    });
+    //revoke all of a user's API tokens [auth, admin]
+    Route::delete('/users/{id}/api-tokens', [\App\Http\Controllers\ApiTokensController::class, 'adminRevokeAll'])
+        ->whereNumber('id')
+        ->middleware(['auth', Admin::class])
+        ->name('users.revokeApiTokens');
+    // ----- end of personal API tokens -----
 
     //manage users [auth, admin]
     Route::group(['prefix' => 'users', 'middleware' => ['auth', Admin::class]], function ($router) {
@@ -88,6 +140,9 @@ Route::group([], function ($router) {
         //activate an account, or send its owner a new verification code
         Route::post('/{id}/activate', [UsersController::class, 'activate'])->name('users.activate');
         Route::post('/{id}/resend-activation', [UsersController::class, 'resendActivation'])->name('users.resendActivation');
+
+        //turn off every second factor of a user who lost their device
+        Route::delete('/{id}/two-factor', [TwoFactorController::class, 'adminReset'])->whereNumber('id')->name('users.resetTwoFactor');
     });
 
 
@@ -103,6 +158,9 @@ Route::group([], function ($router) {
         Route::get('/favicon/status', [SettingsController::class, 'hasFavicon'])->name('settings.hasFavicon');
         //reverse proxy configuration status (must precede the /settings/{key} route)
         Route::get('/proxy-status', [SettingsController::class, 'proxyStatus'])->name('settings.proxyStatus');
+        //pro app licence: what the last fetch from erugo.app came back with, and fetch again now
+        Route::get('/licence-status', [SettingsController::class, 'licenceStatus'])->name('settings.licenceStatus');
+        Route::post('/licence-refresh', [SettingsController::class, 'refreshLicence'])->middleware('throttle:10,1')->name('settings.refreshLicence');
         //list background images
         Route::get('/backgrounds', [BackgroundsController::class, 'list'])->name('backgrounds.list');
         //upload a background image
@@ -115,6 +173,9 @@ Route::group([], function ($router) {
     Route::group(['prefix' => 'stats', 'middleware' => ['auth', Admin::class]], function ($router) {
         Route::get('/', [StatsController::class, 'getStats'])->name('stats.get');
         Route::get('/system-info', [StatsController::class, 'getSystemInfo'])->name('stats.systemInfo');
+        Route::post('/diagnostics', [DiagnosticsController::class, 'generate'])
+            ->name('stats.diagnostics')
+            ->middleware('throttle:diagnostics');
     });
 
     //read settings [auth]
@@ -184,7 +245,6 @@ Route::group([], function ($router) {
         Route::get('/', [AuthProvidersController::class, 'index'])->name('auth-providers.index');
         Route::get('/available-types', [AuthProvidersController::class, 'listAvailableProviderTypes'])->name('auth-providers.listAvailableProviderTypes');
         Route::post('/', [AuthProvidersController::class, 'create'])->name('auth-providers.create');
-        Route::put('/bulk-update', [AuthProvidersController::class, 'bulkUpdate'])->name('auth-providers.bulkUpdate');
         Route::put('/{id}', [AuthProvidersController::class, 'update'])->name('auth-providers.update');
         Route::delete('/{id}', [AuthProvidersController::class, 'delete'])->name('auth-providers.delete');
         Route::get('/{uuid}/callback-url', [AuthProvidersController::class, 'getCallbackUrl'])->name('auth-providers.getCallbackUrl');
@@ -234,6 +294,13 @@ Route::group([], function ($router) {
         ->name('shares.downloadFile')
         ->middleware('throttle:share-download');
 
+    //thumbnail of a file in a share, for the share page [public]
+    //no throttle middleware: a page asks for many at once, and the controller
+    //counts wrong share names itself
+    Route::get('/shares/{share}/files/{fileId}/thumb', [SharesController::class, 'fileThumbnail'])
+        ->whereNumber('fileId')
+        ->name('shares.fileThumbnail');
+
     //use background image [public]
     Route::get('/backgrounds', [BackgroundsController::class, 'list'])->name('backgrounds.list');
     Route::get('/backgrounds/{file}/thumb', [BackgroundsController::class, 'useThumb'])->name('backgrounds.useThumb');
@@ -242,6 +309,28 @@ Route::group([], function ($router) {
     //serve favicon [public]
     Route::get('/favicon', [SettingsController::class, 'getFavicon'])->name('settings.getFavicon');
 });
+
+// ---- Notification channels (webhooks, ntfy, Gotify, Discord, Slack) ----
+// Server-wide channels come first so "instance" isn't read as a channel id.
+Route::group(['prefix' => 'notification-channels/instance', 'middleware' => ['auth', Admin::class]], function ($router) {
+    Route::get('/', [\App\Http\Controllers\NotificationChannelsController::class, 'instanceIndex'])->name('notification-channels.instance.index');
+    Route::post('/', [\App\Http\Controllers\NotificationChannelsController::class, 'instanceStore'])->name('notification-channels.instance.store');
+    Route::put('/{id}', [\App\Http\Controllers\NotificationChannelsController::class, 'instanceUpdate'])->whereNumber('id')->name('notification-channels.instance.update');
+    Route::delete('/{id}', [\App\Http\Controllers\NotificationChannelsController::class, 'instanceDestroy'])->whereNumber('id')->name('notification-channels.instance.destroy');
+    Route::post('/{id}/test', [\App\Http\Controllers\NotificationChannelsController::class, 'instanceTest'])->whereNumber('id')->middleware('throttle:10,1')->name('notification-channels.instance.test');
+    Route::post('/test-draft', [\App\Http\Controllers\NotificationChannelsController::class, 'instanceTestDraft'])->middleware('throttle:10,1')->name('notification-channels.instance.test-draft');
+});
+
+// The signed-in user's own channels
+Route::group(['prefix' => 'notification-channels', 'middleware' => ['auth']], function ($router) {
+    Route::get('/', [\App\Http\Controllers\NotificationChannelsController::class, 'index'])->name('notification-channels.index');
+    Route::post('/', [\App\Http\Controllers\NotificationChannelsController::class, 'store'])->name('notification-channels.store');
+    Route::put('/{id}', [\App\Http\Controllers\NotificationChannelsController::class, 'update'])->whereNumber('id')->name('notification-channels.update');
+    Route::delete('/{id}', [\App\Http\Controllers\NotificationChannelsController::class, 'destroy'])->whereNumber('id')->name('notification-channels.destroy');
+    Route::post('/{id}/test', [\App\Http\Controllers\NotificationChannelsController::class, 'test'])->whereNumber('id')->middleware('throttle:10,1')->name('notification-channels.test');
+    Route::post('/test-draft', [\App\Http\Controllers\NotificationChannelsController::class, 'testDraft'])->middleware('throttle:10,1')->name('notification-channels.test-draft');
+});
+// ---- end of notification channels ----
 
 // Live-share routes 404 unless ERUGO_LIVESHARES is on.
 Route::middleware(LivesharesAvailable::class)->group(function () {
@@ -320,9 +409,12 @@ Route::middleware(LivesharesAvailable::class)->group(function () {
 // tusd webhook handler (called by tusd server, not authenticated via middleware)
 Route::post('/tusd-hooks', [TusdHooksController::class, 'handleHook'])->name('tusd.hooks');
 
+Route::get('/uploads/authorize', [UploadsController::class, 'authorizeTus'])
+    ->middleware(\App\Http\Middleware\TusUploadAuth::class)
+    ->name('uploads.authorize');
+
 // Upload routes (now using tusd for actual uploads)
 Route::group(['prefix' => 'uploads', 'middleware' => ['auth']], function ($router) {
-    Route::get('/authorize', [UploadsController::class, 'authorizeTus'])->name('uploads.authorize');
     // Verify if an upload session is still valid (for tus resume functionality)
     Route::get('/verify/{uploadId}', [UploadsController::class, 'verifyUpload'])->name('uploads.verify');
     // Create a share from uploaded files (after tusd uploads complete)

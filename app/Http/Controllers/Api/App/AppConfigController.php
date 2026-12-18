@@ -7,6 +7,7 @@ use App\Models\AuthProvider;
 use App\Models\Theme;
 use App\Services\SettingsService;
 use App\Support\Liveshares;
+use App\Services\TwoFactor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Storage;
 
@@ -71,6 +72,12 @@ class AppConfigController extends Controller
                     'reverse_shares_enabled' => (bool) $settings->get('allow_reverse_shares'),
                     'external_auth_enabled' => $authProviders->isNotEmpty(),
                     'liveshares_enabled' => Liveshares::enabled(),
+                    'passkey_login_enabled' => app(TwoFactor::class)->passkeyLoginEnabled(),
+                    // Always true from 0.5.0: this version can take a licence
+                    // key. erugo.app checks for it before selling a licence,
+                    // so it doesn't have to compare version strings. Older
+                    // versions don't send the field at all.
+                    'licence_keys' => true,
                 ],
                 'limits' => [
                     'max_share_size_bytes' => $settings->getMaxUploadSize(),

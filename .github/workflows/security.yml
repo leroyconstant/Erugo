@@ -78,8 +78,8 @@ jobs:
         run: python3 scripts/security-container-smoke.py
       - name: Verify upgrade from the previous published fork
         run: |
-          docker pull ghcr.io/leroyconstant/erugo@sha256:2f48928f5d12bb2ac278bfe3a42fe5cc73e9242ef7d675ef1b39bea525293c0d
-          python3 -I tests/container/upgrade_paths.py --to erugo-security:test --from ghcr.io/leroyconstant/erugo@sha256:2f48928f5d12bb2ac278bfe3a42fe5cc73e9242ef7d675ef1b39bea525293c0d
+          docker pull ghcr.io/leroyconstant/erugo@sha256:227aa12c36a453e82a07749158ad1b28ac4a9693e8a0cd19894e75d80d991214
+          python3 -I tests/container/upgrade_paths.py --to erugo-security:test --from ghcr.io/leroyconstant/erugo@sha256:227aa12c36a453e82a07749158ad1b28ac4a9693e8a0cd19894e75d80d991214
       - name: Container logs
         if: failure()
         run: docker logs erugo-security || true
@@ -113,7 +113,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Set published application version
         id: version
-        run: echo "value=0.4.0-fork.20261211-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+        run: echo "value=0.5.0-fork.20261218-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
       - name: Image tags and source labels
         id: meta
         uses: docker/metadata-action@v5

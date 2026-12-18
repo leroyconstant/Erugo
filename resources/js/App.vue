@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onUnmounted, nextTick, watch, computed } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick, watch, watchEffect, computed } from 'vue'
 
 
 //components
@@ -16,6 +16,8 @@ import ConfirmDialog from './components/ConfirmDialog.vue'
 import CommandPalette from './components/CommandPalette.vue'
 import LiveshareWorkspace from './components/liveshare/workspace.vue'
 import LiveshareInviteAccept from './components/liveshare/inviteAccept.vue'
+import AppPasskey from './components/AppPasskey.vue'
+import SideShares from './components/layout/sideShares.vue'
 
 //3rd party
 import { LogOut, Settings as SettingsIcon, MailPlus } from 'lucide-vue-next'
@@ -27,6 +29,7 @@ import { useTranslate } from '@tolgee/vue'
 import { domData, domError, domSuccess } from './domData'
 import { emitter, store } from './store'
 import { logout } from './api'
+import { setPageTitle } from './pageTitle'
 import {
   isSettingsRoute,
   readSettingsLocation,
@@ -34,6 +37,7 @@ import {
   openSettings as openSettingsRoute,
   closeSettings
 } from './composables/useSettingsNavigation'
+import { useUploadLayout } from './composables/useUploadLayout'
 
 
 //use
@@ -53,6 +57,48 @@ const downloadShareCode = ref('')
 const settingsPanel = ref(null)
 const toast = useToast()
 const reverseInvite = ref(null)
+
+// Where the upload panel sits. Pages that use the same panel-and-logo frame
+// follow it too, so a share's download page matches the upload page.
+const { layout: uploadLayout, showMyShares, loadUserPreferences, forgetUserPreferences } = useUploadLayout()
+const LAYOUT_MODES = ['upload', 'download', 'thank_guest_for_upload']
+
+watchEffect(() => {
+  if (LAYOUT_MODES.includes(store.mode)) {
+    document.body.dataset.uploadLayout = uploadLayout.value
+  } else {
+    delete document.body.dataset.uploadLayout
+  }
+
+  // The download page has thumbnails to show, so its panel is wider
+  if (store.mode === 'download') {
+    document.body.dataset.widePanel = 'true'
+  } else {
+    delete document.body.dataset.widePanel
+  }
+})
+
+const showSideShares = computed(
+  () =>
+    store.mode === 'upload' &&
+    store.isLoggedIn() &&
+    !store.isGuest() &&
+    !store.isRestricted() &&
+    showMyShares.value &&
+    uploadLayout.value !== 'center'
+)
+
+watch(
+  () => [store.loggedIn, store.userId, store.guest],
+  ([loggedIn]) => {
+    if (loggedIn) {
+      loadUserPreferences()
+    } else {
+      forgetUserPreferences()
+    }
+  },
+  { immediate: true }
+)
 
 onMounted(() => {
   // Old #settings/... links become /settings/... before anything reads the path
@@ -95,6 +141,7 @@ onMounted(() => {
 
   //register events
   emitter.on('showPasswordResetForm', () => {
+    toast.error(t.value('auth.password_change_required'))
     openSettingsRoute('myProfile')
     nextTick(() => {
       nextTick(() => {
@@ -109,11 +156,10 @@ onMounted(() => {
   // Back and forward move between settings pages, and in and out of settings
   window.addEventListener('popstate', handlePopState)
 
-  // Open settings if the page was loaded at /settings/...
-  // Delay slightly to ensure user is logged in and settings panel is available
-  setTimeout(() => {
-    checkSettingsDeepLink()
-  }, 100)
+  // The panel mounts once both sign-in and the language catalogue are ready.
+  watch(settingsPanel, (panel) => {
+    if (panel) checkSettingsDeepLink()
+  }, { immediate: true })
 })
 
 onUnmounted(() => {
@@ -121,34 +167,43 @@ onUnmounted(() => {
 })
 
 const setMode = () => {
-  if (isSettingsRoute()) {
+  if (['/auth/app-passkey', '/auth/app-passkey/sign-in'].includes(window.location.pathname)) {
+    // Opened by the mobile app in a browser sheet, to use a passkey
+    store.setMode('app_passkey')
+  } else if (isSettingsRoute()) {
     // Landed straight on /settings: the upload page sits underneath, so
     // closing settings (or logging in first) leaves you somewhere useful.
     store.setMode('upload')
-    setPageTitle('Create Share')
   } else if (window.location.pathname.startsWith('/liveshares/invite/')) {
     store.setMode('invite')
     const parts = window.location.pathname.split('/')
     store.setInviteToken(parts[parts.length - 1])
-    setPageTitle('Liveshare Invite')
   } else if (window.location.pathname.startsWith('/liveshares/')) {
     store.setMode('liveshare')
     store.setLiveshareCode(window.location.pathname.split('/').pop())
-    setPageTitle('Liveshare')
   } else if (window.location.pathname.includes('shares')) {
     store.setMode('download')
     downloadShareCode.value = window.location.pathname.split('/').pop()
-    setPageTitle('Download Share')
   } else {
     store.setMode('upload')
-    setPageTitle('Create Share')
   }
 }
 
-const setPageTitle = (title) => {
-  let currentTitle = document.title
-  document.title = `${currentTitle} - ${title}`
-}
+// Settings and individual downloads provide their own titles.
+watchEffect(() => {
+  if (store.settingsOpen) return
+  switch (store.mode) {
+    case 'upload': return setPageTitle(t.value('settings.button.myShares.create'))
+    case 'invite': return setPageTitle(t.value('Liveshare Invite'))
+    case 'liveshare': return setPageTitle('Liveshare')
+    case 'setup': return setPageTitle(t.value('setup.title'))
+    case 'thank_guest_for_upload': return setPageTitle(t.value('guest.upload_success'))
+    case 'app_passkey':
+      return setPageTitle(window.location.pathname.endsWith('/sign-in')
+        ? t.value('auth.passkey_login.button')
+        : t.value('auth.two_factor.title'))
+  }
+})
 
 const handleLogoutClick = () => {
   if (store.isGuest()) {
@@ -246,83 +301,80 @@ const handlePopState = () => {
   }
 }
 
-// Watch for login state changes to handle deep-links
-watch(
-  () => store.loggedIn,
-  (isLoggedIn) => {
-    if (isLoggedIn && !deepLinkHandled.value) {
-      // Small delay to ensure settings panel is mounted
-      setTimeout(() => {
-        checkSettingsDeepLink()
-      }, 100)
-    }
-  }
-)
 </script>
 
 <template>
   <TolgeeProvider>
     <Background />
-    <LanguageSelector />
-    <div class="logo-container" v-if="store.mode !== 'setup'">
+    <LanguageSelector :inert="store.settingsOpen" />
+    <div class="logo-container" v-if="store.mode !== 'setup'" :inert="store.settingsOpen">
       <a href="/"><img :src="logoUrl" alt="Erugo" id="logo" :style="{ width: `${logoWidth}px` }" /></a>
     </div>
-    <div class="main" :class="{ 'main--liveshare': store.mode === 'liveshare' }">
-      <!-- auth: shows if user is not logged in and the mode is upload or liveshare (not invite -- invite has its own auth) -->
-      <Auth
-        v-show="!store.isLoggedIn() && !store.authPending && (store.mode === 'upload' || store.mode === 'liveshare')"
-        ref="auth"
-      />
+    <div class="stage" :inert="store.settingsOpen" :class="{ 'stage--with-shares': showSideShares }">
+      <div class="main" :class="{ 'main--liveshare': store.mode === 'liveshare' }">
+        <!-- auth: shows if user is not logged in and the mode is upload or liveshare (not invite -- invite has its own auth) -->
+        <Auth
+          v-show="!store.isLoggedIn() && !store.authPending && (store.mode === 'upload' || store.mode === 'liveshare')"
+          ref="auth"
+        />
 
-      <!-- while the startup sign-in check runs for someone who's probably signed in -->
-      <div
-        class="auth-pending"
-        v-if="store.authPending && !store.isLoggedIn() && (store.mode === 'upload' || store.mode === 'liveshare')"
-        role="status"
-      >
-        <span class="auth-pending-spinner" aria-hidden="true"></span>
-        <span class="auth-pending-label">{{ $t('auth.checking_sign_in') }}</span>
-      </div>
-
-      <!-- uploader: shows if user is logged in, mode is upload, and not restricted -->
-      <Uploader v-if="store.mode === 'upload' && store.isLoggedIn() && !store.isRestricted()" />
-
-      <!-- restricted user landing: shows their liveshares instead of the uploader -->
-      <div class="restricted-landing" v-if="store.mode === 'upload' && store.isLoggedIn() && store.isRestricted()">
-        <div class="restricted-landing-inner">
-          <h2>My Liveshares</h2>
-          <p>You have access to the liveshares listed below. Open settings to manage your profile or view your liveshares.</p>
-          <button @click="openSettings">
-            <SettingsIcon />
-            Open My Liveshares
-          </button>
+        <!-- while the startup sign-in check runs for someone who's probably signed in -->
+        <div
+          class="auth-pending"
+          v-if="store.authPending && !store.isLoggedIn() && (store.mode === 'upload' || store.mode === 'liveshare')"
+          role="status"
+        >
+          <span class="auth-pending-spinner" aria-hidden="true"></span>
+          <span class="auth-pending-label">{{ $t('auth.checking_sign_in') }}</span>
         </div>
+
+        <!-- uploader: shows if user is logged in, mode is upload, and not restricted -->
+        <Uploader v-if="store.mode === 'upload' && store.isLoggedIn() && !store.isRestricted()" />
+
+        <!-- restricted user landing: shows their liveshares instead of the uploader -->
+        <div class="restricted-landing" v-if="store.mode === 'upload' && store.isLoggedIn() && store.isRestricted()">
+          <div class="restricted-landing-inner">
+            <h2>{{ $t('settings.title.myLiveshares') }}</h2>
+            <p>{{ $t('settings.liveshares.restricted_intro') }}</p>
+            <button @click="openSettings">
+              <SettingsIcon />
+              {{ $t('settings.liveshares.open_mine') }}
+            </button>
+          </div>
+        </div>
+
+        <!-- downloader -->
+        <Downloader v-if="store.mode === 'download'" :downloadShareCode="downloadShareCode" />
+
+        <!-- setup wizard: shows if mode is setup -->
+        <Setup v-if="store.mode === 'setup'" />
+
+        <!-- liveshare workspace: shows if mode is liveshare and user is logged in -->
+        <LiveshareWorkspace v-if="store.mode === 'liveshare' && store.isLoggedIn()" :liveshareCode="store.liveshareCode" />
+
+        <!-- liveshare invite acceptance page -->
+        <LiveshareInviteAccept v-if="store.mode === 'invite'" :token="store.inviteToken" />
+
+        <!-- the mobile app's passkey page -->
+        <AppPasskey v-if="store.mode === 'app_passkey'" />
+
+        <!-- thank guest for upload: shows if mode is thank_guest_for_upload -->
+        <ThankGuestForUpload v-if="store.mode === 'thank_guest_for_upload'" />
       </div>
 
-      <!-- downloader -->
-      <Downloader v-if="store.mode === 'download'" :downloadShareCode="downloadShareCode" />
-
-      <!-- setup wizard: shows if mode is setup -->
-      <Setup v-if="store.mode === 'setup'" />
-
-      <!-- liveshare workspace: shows if mode is liveshare and user is logged in -->
-      <LiveshareWorkspace v-if="store.mode === 'liveshare' && store.isLoggedIn()" :liveshareCode="store.liveshareCode" />
-
-      <!-- liveshare invite acceptance page -->
-      <LiveshareInviteAccept v-if="store.mode === 'invite'" :token="store.inviteToken" />
-
-      <!-- thank guest for upload: shows if mode is thank_guest_for_upload -->
-      <ThankGuestForUpload v-if="store.mode === 'thank_guest_for_upload'" />
+      <!-- my shares, in the space beside the upload panel -->
+      <SideShares v-if="showSideShares" />
     </div>
 
-    <footer v-if="store.mode !== 'liveshare'">
+    <footer v-if="store.mode !== 'liveshare'" :inert="store.settingsOpen">
       <!-- version info: shows if show_powered_by is true -->
       <div class="powered-by" v-if="showPoweredBy">
         {{ $t('Powered by') }}
         <a href="https://erugo.app"><img :src="'/icon.svg'" alt="Erugo" class="erugo-icon" /> Erugo</a>
       </div>
       <!-- main menu: shows if user is logged in -->
-      <div class="main-menu" v-if="store.isLoggedIn()">
+      <!-- not on the app's passkey page, which only has the one job -->
+      <div class="main-menu" v-if="store.isLoggedIn() && store.mode !== 'app_passkey'">
         <button
           class="reverse-share-invite-button secondary icon-only"
           :title="t('button.reverse_share_invite')"
@@ -332,7 +384,7 @@ watch(
           <MailPlus />
         </button>
 
-        <button class="settings-button secondary icon-only" @click="openSettings" v-if="!store.isGuest()">
+        <button class="settings-button secondary icon-only" :title="t('settings.nav.settings')" @click="openSettings" v-if="!store.isGuest()">
           <SettingsIcon />
         </button>
 
