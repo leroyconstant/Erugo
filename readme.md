@@ -9,6 +9,21 @@ Les tableaux complets sont également disponibles dans [FORK_CHANGES.md](FORK_CH
 ## Mise à jour du 18 décembre 2026 — Erugo 0.5.0
 
 <details>
+<summary>Image Docker et validation</summary>
+
+| Élément | Valeur |
+| --- | --- |
+| Version | `0.5.0-fork.20261218-fa1a9aa` |
+| Image de suivi | `ghcr.io/leroyconstant/erugo:latest` |
+| Image figée | `ghcr.io/leroyconstant/erugo@sha256:0ea9a1fd24ee1ff2af2392bb91e29b5e536975860f5ee2c67b3e0ccd1df0ff5d` |
+| Architectures | `linux/amd64`, `linux/arm64` |
+| Code de l’image | [`fa1a9aa`](https://github.com/leroyconstant/Erugo/commit/fa1a9aae1561d38a09df5cc7a3fbe2f9bdd07019) |
+| Vérifications | 791 tests PHP locaux. Migration depuis l’image 0.4.0 publiée avec 20 contrôles réussis. |
+| Publication | [Exécution GitHub Actions](https://github.com/leroyconstant/Erugo/actions/runs/50334881381) |
+
+</details>
+
+<details>
 <summary>Nouveautés, sécurité et migration depuis 0.4.x</summary>
 
 | Domaine | Changement |
@@ -653,9 +668,9 @@ Modifications intégrées avant la mise à jour du 1er décembre. Les versions i
 Dernière image vérifiée lors de cette mise à jour : **1er décembre 2026**, pour **AMD64 et ARM64**.
 
 - Registre : [ghcr.io/leroyconstant/erugo](https://github.com/leroyconstant/Erugo/pkgs/container/erugo).
-- Code source : [`e339ebdf69a0940cd14eead846cfbea0a0106684`](https://github.com/leroyconstant/Erugo/commit/e339ebdf69a0940cd14eead846cfbea0a0106684).
-- Tag lié au commit : `ghcr.io/leroyconstant/erugo:sha-e339ebdf69a0940cd14eead846cfbea0a0106684`.
-- Digest de l’index multiarchitecture : `sha256:227aa12c36a453e82a07749158ad1b28ac4a9693e8a0cd19894e75d80d991214`.
+- Code source : [`fa1a9aae1561d38a09df5cc7a3fbe2f9bdd07019`](https://github.com/leroyconstant/Erugo/commit/fa1a9aae1561d38a09df5cc7a3fbe2f9bdd07019).
+- Tag lié au commit : `ghcr.io/leroyconstant/erugo:sha-fa1a9aae1561d38a09df5cc7a3fbe2f9bdd07019`.
+- Digest de l’index multiarchitecture : `sha256:0ea9a1fd24ee1ff2af2392bb91e29b5e536975860f5ee2c67b3e0ccd1df0ff5d`.
 - Tag de suivi : `ghcr.io/leroyconstant/erugo:latest`. Il évolue après les publications validées de `main` ; le digest ci-dessus reste une référence fixe.
 
 Le SHA du commit identifie le code source ; le digest `sha256:` identifie l’image publiée. Pour installer exactement cette version, utilisez le digest :
@@ -663,7 +678,7 @@ Le SHA du commit identifie le code source ; le digest `sha256:` identifie l’im
 ```yaml
 services:
   app:
-    image: ghcr.io/leroyconstant/erugo@sha256:227aa12c36a453e82a07749158ad1b28ac4a9693e8a0cd19894e75d80d991214
+    image: ghcr.io/leroyconstant/erugo@sha256:0ea9a1fd24ee1ff2af2392bb91e29b5e536975860f5ee2c67b3e0ccd1df0ff5d
     restart: unless-stopped
     environment:
       APP_ENV: production

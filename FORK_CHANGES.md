@@ -5,6 +5,21 @@
 ## Mise à jour du 18 décembre 2026 — Erugo 0.5.0
 
 <details>
+<summary>Image Docker et validation</summary>
+
+| Élément | Valeur |
+| --- | --- |
+| Version | `0.5.0-fork.20261218-fa1a9aa` |
+| Image de suivi | `ghcr.io/leroyconstant/erugo:latest` |
+| Image figée | `ghcr.io/leroyconstant/erugo@sha256:0ea9a1fd24ee1ff2af2392bb91e29b5e536975860f5ee2c67b3e0ccd1df0ff5d` |
+| Architectures | `linux/amd64`, `linux/arm64` |
+| Code de l’image | [`fa1a9aa`](https://github.com/leroyconstant/Erugo/commit/fa1a9aae1561d38a09df5cc7a3fbe2f9bdd07019) |
+| Vérifications | 791 tests PHP locaux. Migration depuis l’image 0.4.0 publiée avec 20 contrôles réussis. |
+| Publication | [Exécution GitHub Actions](https://github.com/leroyconstant/Erugo/actions/runs/50334881381) |
+
+</details>
+
+<details>
 <summary>Nouveautés, sécurité et migration depuis 0.4.x</summary>
 
 | Domaine | Changement |
