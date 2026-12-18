@@ -225,7 +225,7 @@ class ThumbnailService
             // Read from the bytes, not the path: given a path, ImageMagick
             // picks its decoder from the extension, and some builds then try
             // to open the JPEG as a raw photo and fail.
-            $image = (new ImageManager(new Driver()))->decode(file_get_contents($sourcePath));
+            $image = (new ImageManager(new Driver()))->decodeBinary(file_get_contents($sourcePath));
             file_put_contents($thumbPath, $image->scale(width: $width)->encode(new \Intervention\Image\Encoders\WebpEncoder(quality: 80)));
 
             return file_exists($thumbPath);

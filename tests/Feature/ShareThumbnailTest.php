@@ -48,7 +48,7 @@ class ShareThumbnailTest extends TestCase
 
     private function png(int $width = 1600, int $height = 800): string
     {
-        return (string) (new ImageManager(new Driver()))->create($width, $height)->fill('ff0000')->encode(new \Intervention\Image\Encoders\PngEncoder());
+        return (string) (new ImageManager(new Driver()))->createImage($width, $height)->fill('ff0000')->encode(new \Intervention\Image\Encoders\PngEncoder());
     }
 
     /**
@@ -225,7 +225,7 @@ class ShareThumbnailTest extends TestCase
 
     public function test_jpeg_named_dng_still_gets_a_thumbnail(): void
     {
-        $jpeg = (string) (new ImageManager(new Driver()))->create(800, 400)->fill('00ff00')->encode(new \Intervention\Image\Encoders\JpegEncoder());
+        $jpeg = (string) (new ImageManager(new Driver()))->createImage(800, 400)->fill('00ff00')->encode(new \Intervention\Image\Encoders\JpegEncoder());
         $share = $this->makeShare(['IMG_0001.DNG' => $jpeg]);
         $share->files[0]->update(['type' => 'image/x-adobe-dng']);
 

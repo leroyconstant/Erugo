@@ -65,6 +65,14 @@ class User extends Authenticatable implements JWTSubject
             $user->passwordSetAssigned = false;
         });
 
+        static::updating(function (User $user) {
+            if ($user->isDirty(['password', 'active', 'admin', 'must_change_password'])) {
+                // A nonce makes revocation permanent even if account flags later
+                // return to their previous values. Reuse the hidden existing column.
+                $user->remember_token = \Illuminate\Support\Str::random(60);
+            }
+        });
+
         // The API token table has no foreign key to users, so a deleted
         // user's tokens have to be removed here.
         static::deleting(function (self $user) {
@@ -202,17 +210,6 @@ class User extends Authenticatable implements JWTSubject
             'two_factor_recovery_codes' => 'encrypted',
             'upload_show_my_shares' => 'boolean',
         ];
-    }
-
-    protected static function booted(): void
-    {
-        static::updating(function (User $user) {
-            if ($user->isDirty(['password', 'active', 'admin', 'must_change_password'])) {
-                // A nonce makes revocation permanent even if account flags later
-                // return to their previous values. Reuse the hidden existing column.
-                $user->remember_token = \Illuminate\Support\Str::random(60);
-            }
-        });
     }
 
     public function sessionVersion(): string

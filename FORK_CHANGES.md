@@ -13,6 +13,7 @@
 | Connexion | Authentification à deux facteurs, passkeys et codes de récupération. Le 2FA est facultatif par défaut. |
 | Automatisation | Jetons d’API personnels avec périmètres et expiration, canaux de notification et webhooks. |
 | Administration | Sauvegardes et diagnostics, recherche et filtres, OPcache, traductions complètes. |
+| Dépendances PHP | Guzzle 7.19.1, PSR-7 2.13.8 et composants Symfony corrigés en 8.2.2 selon les résultats de l’audit Composer. |
 | Sécurité | Correctif amont de validation des chemins de téléversement, protections du fork sur les sessions, l’extraction ZIP et le proxy tusd, y compris pour les jetons d’API. |
 | Interface du fork | Version dans le pied de page administrateur et mesure du volume cohérente dans À propos et Statistiques. |
 
